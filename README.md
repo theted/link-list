@@ -2,6 +2,8 @@
 
 **Simple link-saving tool**
 
+![A signed-in link-list: categories on the left, and the saved links with their titles, sites and dates](docs/screenshot.png)
+
 Powered by: drizzle, express, vite, react, react-query, react-hook-form, tailwind, shadcn, etc, etc.
 
 ### Requirements
