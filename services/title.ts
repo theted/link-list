@@ -322,23 +322,37 @@ export const isPrivateAddress = (ip: string): boolean => {
   return b[0] === 0xff;
 };
 
-// The one address a request will go to: every answer for the name must be
-// public, and the connection then goes to that address, not to the name, so
-// a second DNS answer can't swap in a private one (DNS rebinding)
-const resolvePublic = async (hostname: string) => {
+type Answer = { address: string; family: number };
+
+// Every address a name resolves to, IPv4 first (the box may have no IPv6
+// route), or null unless all of them are public. The wait for DNS counts
+// against the caller's deadline.
+const resolvePublic = async (
+  hostname: string,
+  signal: AbortSignal,
+  find: (host: string) => Promise<Answer[]> = (host) => lookup(host, { all: true }),
+  isPrivate = isPrivateAddress
+): Promise<Answer[] | null> => {
   const host = hostname.replace(/^\[|\]$/g, "");
   try {
     const answers = isIP(host)
       ? [{ address: host, family: isIP(host) }]
-      : await lookup(host, { all: true });
-    if (answers.length === 0 || answers.some((a) => isPrivateAddress(a.address))) {
+      : await new Promise<Answer[]>((resolve, reject) => {
+          signal.throwIfAborted();
+          signal.addEventListener("abort", () => reject(signal.reason), { once: true });
+          find(host).then(resolve, reject);
+        });
+    if (answers.length === 0 || answers.some((a) => isPrivate(a.address))) {
       return null;
     }
-    return answers[0];
+    return [...answers].sort((x, y) => x.family - y.family);
   } catch {
     return null;
   }
 };
+
+// Errors that mean "couldn't reach this address", where the next may work
+const UNREACHABLE = ["ECONNREFUSED", "ENETUNREACH", "EHOSTUNREACH", "EADDRNOTAVAIL"];
 
 const decoders = {
   gzip: zlib.createGunzip,
@@ -377,25 +391,42 @@ const requestPinned = (
 
 // GET, but only over http(s) on ports 80 and 443, and with every hop of a
 // redirect held to the same rules as the first. One signal covers the lot.
-const fetchPublic = async (
+export const fetchPublic = async (
   start: URL,
   signal: AbortSignal,
-  headers: Record<string, string>
+  headers: Record<string, string>,
+  // Overridable for tests only
+  hooks: {
+    find?: (host: string) => Promise<Answer[]>;
+    isPrivate?: (ip: string) => boolean;
+    ports?: string[];
+  } = {}
 ): Promise<Page | null> => {
+  const ports = hooks.ports ?? ["", "80", "443"];
   let url = start;
   for (let hop = 0; hop < 6; hop++) {
     if (
       !/^https?:$/.test(url.protocol) ||
-      !["", "80", "443"].includes(url.port) ||
+      !ports.includes(url.port) ||
       url.username ||
       url.password
     ) {
       return null;
     }
-    const to = await resolvePublic(url.hostname);
-    if (!to) return null;
+    const answers = await resolvePublic(url.hostname, signal, hooks.find, hooks.isPrivate);
+    if (!answers) return null;
 
-    const res = await requestPinned(url, to, signal, headers);
+    let res: IncomingMessage | undefined;
+    for (const [i, to] of answers.entries()) {
+      try {
+        res = await requestPinned(url, to, signal, headers);
+        break;
+      } catch (err) {
+        const code = (err as NodeJS.ErrnoException).code ?? "";
+        if (i === answers.length - 1 || !UNREACHABLE.includes(code)) throw err;
+      }
+    }
+    if (!res) return null;
     const status = res.statusCode ?? 0;
     const location = status >= 300 && status < 400 && res.headers.location;
     if (location) {
