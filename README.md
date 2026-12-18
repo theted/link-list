@@ -25,3 +25,18 @@ repo.
 - **Google sign-in:** the OAuth client "link-list web" in Google Cloud project `link-list-419120`.
   Its JavaScript origins are the production URL, `http://localhost:5173` and `http://localhost`.
   The consent screen is in Testing, so only the test users listed under Audience can sign in.
+
+### Visit counter
+
+Each page the app shows loads a 1×1 image from `visits.sundbergsolutions.se` with site id
+`link-list`: the first one, and every route you move to after it (`src/hooks/useVisitCounter.ts`).
+The request carries the site id, the view's number since the page loaded (a browser fetches the same
+image URL only once per page), and, on the first view, the page that linked you here, of which the
+counter keeps only the host. It never carries your links or categories, or which page of the app
+you are on.
+
+The counter sets no cookies and stores no IP addresses. To count unique visitors it keeps a one-way
+code made from the visitor's IP address and browser for a year. It only counts loads from
+`link-list.sundbergsolutions.se`, so the dev server and local containers never count. For anything
+to be counted, `link-list:link-list.sundbergsolutions.se` must be listed in the counter's `SITES`
+on the box.
