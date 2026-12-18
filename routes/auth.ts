@@ -22,25 +22,30 @@ router.post("/", async (req, res) => {
 
     const payload = ticket.getPayload();
 
-    if (!payload?.email) {
+    // An address Google hasn't verified isn't proof of who is signing in
+    if (!payload?.email || payload.email_verified !== true) {
       return res.status(401).json({ message: "Invalid token" });
     }
 
-    let [user] = await db
+    // Emails are stored trimmed and lower-cased, and unique, so Foo@x.com
+    // and foo@x.com are one user
+    const email = payload.email.trim().toLowerCase();
+
+    // Two sign-ins at once (double click, two tabs) both reach the insert;
+    // the unique index lets one win and the other read its row
+    await db
+      .insert(userSchema)
+      .values({ email, name: payload.name })
+      .onConflictDoNothing({ target: userSchema.email });
+
+    const [user] = await db
       .select()
       .from(userSchema)
-      .where(eq(userSchema.email, payload.email));
-
-    if (!user) {
-      [user] = await db
-        .insert(userSchema)
-        .values({ email: payload.email, name: payload.name })
-        .returning();
-    }
+      .where(eq(userSchema.email, email));
 
     const token = signToken({
       id: user.id,
-      email: payload.email,
+      email,
       name: user.name,
     });
 
