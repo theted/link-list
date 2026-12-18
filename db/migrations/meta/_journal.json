@@ -15,6 +15,13 @@
       "when": 1797554343058,
       "tag": "0001_link_url_text",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797625850726,
+      "tag": "0002_user_email_unique",
+      "breakpoints": true
     }
   ]
 }

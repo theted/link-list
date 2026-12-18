@@ -5,13 +5,19 @@ import {
   varchar,
   integer,
   timestamp,
+  uniqueIndex,
 } from "drizzle-orm/pg-core";
 
-export const users = pgTable("users", {
-  id: serial("id").primaryKey(),
-  name: varchar("name", { length: 256 }),
-  email: varchar("email", { length: 256 }),
-});
+export const users = pgTable(
+  "users",
+  {
+    id: serial("id").primaryKey(),
+    name: varchar("name", { length: 256 }),
+    // Stored trimmed and lower-cased (routes/auth.ts)
+    email: varchar("email", { length: 256 }),
+  },
+  (t) => [uniqueIndex("users_email_unique").on(t.email)]
+);
 
 export const links = pgTable("links", {
   id: serial("id").primaryKey(),
