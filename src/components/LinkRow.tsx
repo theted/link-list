@@ -1,4 +1,4 @@
-import { forwardRef, useState } from "react";
+import { forwardRef, useRef, useState } from "react";
 import { Link as RouterLink } from "react-router-dom";
 import { AnimatePresence, motion } from "motion/react";
 import { FolderInput, Pencil, Trash2 } from "lucide-react";
@@ -35,19 +35,43 @@ export const LinkRow = forwardRef<HTMLLIElement, Props>(
     const updateLink = useUpdateLink();
     const deleteLink = useDeleteLink();
     const [editing, setEditing] = useState(false);
+    // Enter closes the field, and its blur on the way out mustn't save twice
+    const closed = useRef(false);
+
+    const edit = () => {
+      closed.current = false;
+      setEditing(true);
+    };
+
+    const stopEditing = () => {
+      closed.current = true;
+      setEditing(false);
+    };
 
     const domain = domainOf(link.url);
     const category = categories.find((c) => c.id === link.categoryId);
     const label = link.title ?? displayUrl(link.url);
 
-    const rename = (value: string) => {
-      setEditing(false);
-      if (value.trim() !== (link.title ?? "")) {
-        updateLink.mutate(
-          { id: link.id, title: value },
-          { onError: (err) => toast({ message: `Couldn't rename the link: ${err.message}` }) }
-        );
-      }
+    // Enter saves, and with the field empty fetches the page's title again
+    // even when there was none; leaving the field only saves a change
+    const rename = (value: string, { submitted }: { submitted: boolean }) => {
+      if (closed.current) return;
+      stopEditing();
+      const title = value.trim();
+      const unchanged = title === (link.title ?? "");
+      if (unchanged && (title || !submitted)) return;
+
+      updateLink.mutate(
+        { id: link.id, title },
+        {
+          onSuccess: (saved) => {
+            if (!title && !saved.title) {
+              toast({ message: "That page didn't give a title, so it shows its address" });
+            }
+          },
+          onError: (err) => toast({ message: `Couldn't rename the link: ${err.message}` }),
+        }
+      );
     };
 
     const move = (value: string) => {
@@ -99,11 +123,13 @@ export const LinkRow = forwardRef<HTMLLIElement, Props>(
         }}
         exit={{ opacity: 0, x: -12, transition: { duration: 0.14 } }}
         transition={spring}
+        data-link-id={link.id}
         className="group relative -mx-3 flex items-start gap-3 rounded-xl px-3 py-3 transition-colors focus-within:bg-surface hover:bg-surface"
       >
         {/* A link added a moment ago glows briefly, so the eye finds it */}
         {link.addedAt !== undefined && Date.now() - link.addedAt < 3000 && (
           <motion.span
+            key={link.addedAt}
             aria-hidden
             initial={{ opacity: 1 }}
             animate={{ opacity: 0 }}
@@ -118,14 +144,15 @@ export const LinkRow = forwardRef<HTMLLIElement, Props>(
             <input
               autoFocus
               defaultValue={link.title ?? ""}
-              placeholder={displayUrl(link.url)}
+              placeholder="Leave empty for the page's own title"
               maxLength={256}
               aria-label="Link title"
+              onFocus={(e) => e.currentTarget.select()}
               onKeyDown={(e) => {
-                if (e.key === "Enter") rename(e.currentTarget.value);
-                if (e.key === "Escape") setEditing(false);
+                if (e.key === "Enter") rename(e.currentTarget.value, { submitted: true });
+                if (e.key === "Escape") stopEditing();
               }}
-              onBlur={(e) => rename(e.currentTarget.value)}
+              onBlur={(e) => rename(e.currentTarget.value, { submitted: false })}
               className="-my-0.5 w-full rounded-md bg-paper px-1.5 py-0.5 -mx-1.5 text-base font-semibold outline-none ring-2 ring-link/40"
             />
           ) : (
@@ -172,7 +199,7 @@ export const LinkRow = forwardRef<HTMLLIElement, Props>(
             link.pending && "invisible"
           )}
         >
-          <button type="button" className={iconButton} aria-label="Rename link" title="Rename" onClick={() => setEditing(true)}>
+          <button type="button" className={iconButton} aria-label="Rename link" title="Rename" onClick={edit}>
             <Pencil className="size-4" />
           </button>
           <label className={cn(iconButton, "relative cursor-pointer focus-within:outline focus-within:outline-2 focus-within:outline-link")} title="Move to category">

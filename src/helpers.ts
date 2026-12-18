@@ -20,22 +20,8 @@ export const validateToken = (token: string) => {
   return { expired, parsedToken };
 };
 
-// URL helpers, mirroring the server's normalizeUrl in routes/links.ts
-export const normalizeUrl = (input: string) => {
-  const trimmed = input.trim();
-  const withScheme = /^[a-z][a-z\d+.-]*:/i.test(trimmed)
-    ? trimmed
-    : `https://${trimmed}`;
-
-  try {
-    const url = new URL(withScheme);
-    if (url.protocol !== "http:" && url.protocol !== "https:") return null;
-    if (!url.hostname.includes(".") && url.hostname !== "localhost") return null;
-    return url.toString();
-  } catch {
-    return null;
-  }
-};
+// The server normalizes links the same way, so duplicates match
+export { linkKey, normalizeUrl } from "../shared/url";
 
 // True when a key or paste event belongs to a text field, not the page
 export const isTyping = (target: EventTarget | null) =>

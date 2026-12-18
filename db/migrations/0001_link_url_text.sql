@@ -1,0 +1,1 @@
+ALTER TABLE "links" ALTER COLUMN "url" SET DATA TYPE text;
