@@ -27,6 +27,8 @@ COPY --from=builder /app/config.ts ./
 COPY --from=builder /app/routes ./routes
 COPY --from=builder /app/db ./db
 COPY --from=builder /app/middleware ./middleware
+COPY --from=builder /app/services ./services
+COPY --from=builder /app/shared ./shared
 
 EXPOSE 8080
 

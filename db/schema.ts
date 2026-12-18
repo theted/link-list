@@ -1,6 +1,7 @@
 import {
   pgTable,
   serial,
+  text,
   varchar,
   integer,
   timestamp,
@@ -14,7 +15,9 @@ export const users = pgTable("users", {
 
 export const links = pgTable("links", {
   id: serial("id").primaryKey(),
-  url: varchar("url", { length: 256 }),
+  // text, not varchar(256): real links (maps, shops, searches) run longer;
+  // shared/url.ts caps them
+  url: text("url"),
   title: varchar("title", { length: 256 }),
   createdAt: timestamp("created_at").notNull().defaultNow(),
   userId: integer("user_id").references(() => users.id),

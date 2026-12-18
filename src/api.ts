@@ -11,7 +11,7 @@ export type Link = {
   categoryId: number | null;
   // Stable React key across the optimistic row and the saved one
   clientKey?: number;
-  // When this browser added it, so a fresh row can be highlighted once
+  // When this browser added it, or pointed it out again, so the row glows
   addedAt?: number;
   pending?: boolean;
 };
@@ -102,7 +102,11 @@ export const useAddLink = () => {
 
 export const addLinkVariables = (link: NewLink) => ({ ...link, key: tempId() });
 
+// An empty title asks the server for the page's own title again
 type LinkChanges = { title?: string | null; category?: number | null };
+
+const isRefetch = ({ title }: LinkChanges) =>
+  title !== undefined && !title?.trim();
 
 export const useUpdateLink = () => {
   const queryClient = useQueryClient();
@@ -110,7 +114,8 @@ export const useUpdateLink = () => {
   return useMutation({
     mutationFn: ({ id, ...changes }: LinkChanges & { id: number }) =>
       send<Link>("PATCH", `links/${id}`, changes),
-    onMutate: async ({ id, title, category }) => {
+    onMutate: async (changes) => {
+      const { id, title, category } = changes;
       await queryClient.cancelQueries({ queryKey: LINKS });
       const previous = queryClient.getQueryData<Link[]>(LINKS);
       queryClient.setQueryData<Link[]>(LINKS, (old = []) =>
@@ -118,7 +123,9 @@ export const useUpdateLink = () => {
           l.id === id
             ? {
                 ...l,
-                ...(title !== undefined && { title: title?.trim() || null }),
+                // A refetch shows the row as loading until the title is in
+                ...(title !== undefined &&
+                  (isRefetch(changes) ? { pending: true } : { title: title!.trim() })),
                 ...(category !== undefined && { categoryId: category }),
               }
             : l
@@ -126,10 +133,29 @@ export const useUpdateLink = () => {
       );
       return { previous };
     },
+    onSuccess: (link, changes) => {
+      // Renames and moves already show; only a refetched title is news
+      if (!isRefetch(changes)) return;
+      queryClient.setQueryData<Link[]>(LINKS, (old = []) =>
+        old.map((l) =>
+          l.id === link.id ? { ...l, title: link.title, pending: false } : l
+        )
+      );
+    },
     onError: (_err, _vars, context) => {
       queryClient.setQueryData(LINKS, context?.previous);
     },
   });
+};
+
+// Makes a saved link glow again, as when it was added
+export const useHighlightLink = () => {
+  const queryClient = useQueryClient();
+
+  return (id: number) =>
+    queryClient.setQueryData<Link[]>(LINKS, (old = []) =>
+      old.map((l) => (l.id === id ? { ...l, addedAt: Date.now() } : l))
+    );
 };
 
 export const useDeleteLink = () => {

@@ -1,17 +1,44 @@
 import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { Link2 } from "lucide-react";
-import { addLinkVariables, useAddLink, useLinks } from "@/api";
-import { isTyping, normalizeUrl } from "@/helpers";
+import {
+  addLinkVariables,
+  Link,
+  useAddLink,
+  useCategories,
+  useHighlightLink,
+  useLinks,
+  useUpdateLink,
+} from "@/api";
+import { isTyping, linkKey, normalizeUrl } from "@/helpers";
+import { cn } from "@/lib/utils";
 
 type Props = { categoryId: number | null; categoryName?: string };
 
+// A link can only be in one category, so saving it again points at the copy
+// that's there, and offers to bring it into this one
+type Problem = { message: string; move?: Link; duplicate?: boolean };
+
+const scrollToLink = (id: number) =>
+  requestAnimationFrame(() =>
+    document
+      .querySelector(`[data-link-id="${id}"]`)
+      ?.scrollIntoView({ block: "nearest", behavior: "smooth" })
+  );
+
 export const AddLink = ({ categoryId, categoryName }: Props) => {
   const addLink = useAddLink();
+  const updateLink = useUpdateLink();
+  const highlight = useHighlightLink();
   const { data: links = [] } = useLinks();
+  const { data: categories = [] } = useCategories();
   const [value, setValue] = useState("");
-  const [error, setError] = useState<string | null>(null);
+  const [problem, setProblem] = useState<Problem | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  const error = problem?.message;
+
+  const setError = (message: string | null) =>
+    setProblem(message ? { message } : null);
 
   const save = (raw: string) => {
     const url = normalizeUrl(raw);
@@ -21,8 +48,18 @@ export const AddLink = ({ categoryId, categoryName }: Props) => {
       return;
     }
 
-    if (links.some((l) => l.url === url && l.categoryId === categoryId)) {
-      setError(categoryName ? `That link is already in ${categoryName}.` : "That link is already saved.");
+    const key = linkKey(url);
+    const saved = links.find((l) => linkKey(l.url) === key && !l.pending);
+    if (saved) {
+      const home = categories.find((c) => c.id === saved.categoryId);
+      const elsewhere = categoryId !== null && saved.categoryId !== categoryId;
+      setProblem({
+        message: home ? `That link is already saved in ${home.name}.` : "That link is already saved.",
+        move: elsewhere ? saved : undefined,
+        duplicate: true,
+      });
+      highlight(saved.id);
+      scrollToLink(saved.id);
       return;
     }
 
@@ -34,6 +71,17 @@ export const AddLink = ({ categoryId, categoryName }: Props) => {
         setError(err.message);
       },
     });
+  };
+
+  const moveHere = (link: Link) => {
+    setProblem(null);
+    setValue("");
+    updateLink.mutate(
+      { id: link.id, category: categoryId },
+      { onError: (err) => setError(`Couldn't move the link: ${err.message}`) }
+    );
+    highlight(link.id);
+    scrollToLink(link.id);
   };
 
   // Pasting a URL anywhere on the page saves it, without clicking the field first
@@ -67,7 +115,7 @@ export const AddLink = ({ categoryId, categoryName }: Props) => {
           value={value}
           onChange={(e) => {
             setValue(e.target.value);
-            setError(null);
+            setProblem(null);
           }}
           inputMode="url"
           autoComplete="off"
@@ -102,9 +150,21 @@ export const AddLink = ({ categoryId, categoryName }: Props) => {
             animate={{ opacity: 1, height: "auto" }}
             exit={{ opacity: 0, height: 0 }}
             transition={{ duration: 0.15 }}
-            className="overflow-hidden px-4 pt-2 text-sm text-danger"
+            className={cn("overflow-hidden px-4 pt-2 text-sm", problem?.duplicate ? "text-ink-soft" : "text-danger")}
           >
             {error}
+            {problem?.move && (
+              <>
+                {" "}
+                <button
+                  type="button"
+                  onClick={() => moveHere(problem.move!)}
+                  className="font-semibold text-ink underline decoration-link decoration-2 underline-offset-4"
+                >
+                  Move it to {categoryName}
+                </button>
+              </>
+            )}
           </motion.p>
         )}
       </AnimatePresence>
