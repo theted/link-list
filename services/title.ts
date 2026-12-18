@@ -6,7 +6,11 @@
 // a bot check), then the page's <title> or og:title, then words from the URL.
 
 import { lookup } from "node:dns/promises";
+import http, { type IncomingMessage } from "node:http";
+import https from "node:https";
 import { isIP } from "node:net";
+import { pipeline, type Readable } from "node:stream";
+import zlib from "node:zlib";
 
 const USER_AGENT = "Mozilla/5.0 (compatible; link-list/1.0)";
 
@@ -14,6 +18,8 @@ const USER_AGENT = "Mozilla/5.0 (compatible; link-list/1.0)";
 const MAX_TITLE = 256;
 // YouTube channel pages put the <title> about 870 KB in
 const MAX_PAGE_BYTES = 2_000_000;
+// Everything fetchTitle does, redirects included, must be over by then
+const TOTAL_TIMEOUT_MS = 6000;
 
 const entities: Record<string, string> = {
   amp: "&",
@@ -176,10 +182,10 @@ export const titleFromSlug = (url: URL) => {
   return null;
 };
 
-const getJson = async (url: string) => {
+const getJson = async (url: string, signal: AbortSignal) => {
   try {
     const res = await fetch(url, {
-      signal: AbortSignal.timeout(3000),
+      signal,
       headers: { "User-Agent": USER_AGENT, Accept: "application/json" },
     });
     if (res.ok) return await res.json();
@@ -219,10 +225,10 @@ export const apiUrlFor = (url: URL) => {
   return null;
 };
 
-const titleFromApi = async (url: URL) => {
+const titleFromApi = async (url: URL, signal: AbortSignal) => {
   const api = apiUrlFor(url);
   if (!api) return null;
-  const data = await getJson(api);
+  const data = await getJson(api, signal);
   // oEmbed answers { title }, the Stack Exchange API { items: [{ title }] }
   const title = clean(data?.title ?? data?.items?.[0]?.title);
   return isUseful(title, url) ? title : null;
@@ -238,49 +244,170 @@ const PRIVATE_V4: [string, number][] = [
   ["169.254.0.0", 16],
   ["172.16.0.0", 12],
   ["192.0.0.0", 24],
+  ["192.0.2.0", 24],
   ["192.168.0.0", 16],
   ["198.18.0.0", 15],
-  ["224.0.0.0", 3],
+  ["198.51.100.0", 24],
+  ["203.0.113.0", 24],
+  ["224.0.0.0", 3], // multicast and reserved
 ];
 
 const v4 = (ip: string) =>
   ip.split(".").reduce((n, part) => n * 256 + Number(part), 0);
 
-export const isPrivateAddress = (ip: string): boolean => {
-  if (isIP(ip) === 4) {
-    return PRIVATE_V4.some(
-      ([base, bits]) => v4(ip) >>> (32 - bits) === v4(base) >>> (32 - bits)
-    );
+const isPrivateV4 = (ip: string) =>
+  PRIVATE_V4.some(
+    ([base, bits]) => v4(ip) >>> (32 - bits) === v4(base) >>> (32 - bits)
+  );
+
+// An IPv6 address as its 16 bytes, or null if it isn't one. Handles "::"
+// and a dotted IPv4 tail, and drops a zone id ("fe80::1%eth0").
+const v6Bytes = (ip: string): number[] | null => {
+  let text = ip.split("%")[0].toLowerCase();
+  const tail = /(\d+\.\d+\.\d+\.\d+)$/.exec(text);
+  if (tail) {
+    if (isIP(tail[1]) !== 4) return null;
+    const n = v4(tail[1]);
+    text =
+      text.slice(0, -tail[1].length) +
+      `${(n >>> 16).toString(16)}:${(n & 0xffff).toString(16)}`;
   }
-  const v6 = ip.toLowerCase();
-  const mapped = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/.exec(v6);
-  if (mapped) return isPrivateAddress(mapped[1]);
-  // Loopback, unspecified, unique local (fc00::/7), link-local (fe80::/10)
-  return v6 === "::1" || v6 === "::" || /^f[cd]/.test(v6) || /^fe[89ab]/.test(v6);
+  const halves = text.split("::");
+  if (halves.length > 2) return null;
+  const groups = (part: string) => (part ? part.split(":") : []);
+  const head = groups(halves[0]);
+  const rest = halves.length === 2 ? groups(halves[1]) : [];
+  const fill = 8 - head.length - rest.length;
+  if (halves.length === 2 ? fill < 1 : fill !== 0) return null;
+  const all = [...head, ...Array(halves.length === 2 ? fill : 0).fill("0"), ...rest];
+  const bytes: number[] = [];
+  for (const g of all) {
+    if (!/^[\da-f]{1,4}$/.test(g)) return null;
+    const n = parseInt(g, 16);
+    bytes.push(n >> 8, n & 0xff);
+  }
+  return bytes.length === 16 ? bytes : null;
 };
 
-const isPublicHost = async (hostname: string) => {
+// Anything that isn't a plain public address counts as private, including
+// IPv6 forms that carry an IPv4 address (mapped, NAT64, 6to4, compatible)
+export const isPrivateAddress = (ip: string): boolean => {
+  const host = ip.replace(/^\[|\]$/g, "");
+  if (isIP(host) === 4) return isPrivateV4(host);
+  const b = isIP(host) === 6 ? v6Bytes(host) : null;
+  if (!b) return true;
+
+  const embedded = (at: number) => isPrivateV4(b.slice(at, at + 4).join("."));
+  const zeros = (from: number, to: number) => b.slice(from, to).every((x) => x === 0);
+
+  // ::/96: "::", "::1" and the deprecated IPv4-compatible form
+  if (zeros(0, 12)) return true;
+  // ::ffff:0:0/96, IPv4-mapped (dotted or hex, they're the same bytes)
+  if (zeros(0, 10) && b[10] === 0xff && b[11] === 0xff) return embedded(12);
+  // ::ffff:0:0:0/96, IPv4-translated (SIIT)
+  if (zeros(0, 8) && b[8] === 0xff && b[9] === 0xff && zeros(10, 12)) return embedded(12);
+  // 64:ff9b::/96, NAT64
+  if (b[0] === 0 && b[1] === 0x64 && b[2] === 0xff && b[3] === 0x9b && zeros(4, 12)) {
+    return embedded(12);
+  }
+  // 2002::/16, 6to4
+  if (b[0] === 0x20 && b[1] === 0x02) return embedded(2);
+  // 2001::/32 Teredo, 2001:db8::/32 documentation
+  if (b[0] === 0x20 && b[1] === 0x01 && ((b[2] === 0 && b[3] === 0) || (b[2] === 0x0d && b[3] === 0xb8))) {
+    return true;
+  }
+  // fc00::/7 unique local, fe80::/10 link-local, fec0::/10 site-local, ff00::/8 multicast
+  if ((b[0] & 0xfe) === 0xfc) return true;
+  if (b[0] === 0xfe && b[1] >= 0x80) return true;
+  return b[0] === 0xff;
+};
+
+// The one address a request will go to: every answer for the name must be
+// public, and the connection then goes to that address, not to the name, so
+// a second DNS answer can't swap in a private one (DNS rebinding)
+const resolvePublic = async (hostname: string) => {
   const host = hostname.replace(/^\[|\]$/g, "");
   try {
-    const addresses = isIP(host)
-      ? [host]
-      : (await lookup(host, { all: true })).map((a) => a.address);
-    return addresses.length > 0 && !addresses.some(isPrivateAddress);
+    const answers = isIP(host)
+      ? [{ address: host, family: isIP(host) }]
+      : await lookup(host, { all: true });
+    if (answers.length === 0 || answers.some((a) => isPrivateAddress(a.address))) {
+      return null;
+    }
+    return answers[0];
   } catch {
-    return false;
+    return null;
   }
 };
 
-// fetch, but checking every hop of a redirect lands somewhere public
-const fetchPublic = async (start: URL, init: RequestInit) => {
+const decoders = {
+  gzip: zlib.createGunzip,
+  deflate: zlib.createInflate,
+  br: zlib.createBrotliDecompress,
+};
+
+type Page = { status: number; headers: IncomingMessage["headers"]; body: Readable };
+
+const requestPinned = (
+  url: URL,
+  to: { address: string; family: number },
+  signal: AbortSignal,
+  headers: Record<string, string>
+) =>
+  new Promise<IncomingMessage>((resolve, reject) => {
+    const secure = url.protocol === "https:";
+    const host = url.hostname.replace(/^\[|\]$/g, "");
+    const req = (secure ? https : http).request(
+      {
+        host: to.address,
+        family: to.family,
+        port: Number(url.port) || (secure ? 443 : 80),
+        path: url.pathname + url.search,
+        method: "GET",
+        headers: { ...headers, Host: url.host },
+        // Certificate and SNI are for the name, not the pinned address
+        servername: secure && !isIP(host) ? host : undefined,
+        signal,
+      },
+      resolve
+    );
+    req.on("error", reject);
+    req.end();
+  });
+
+// GET, but only over http(s) on ports 80 and 443, and with every hop of a
+// redirect held to the same rules as the first. One signal covers the lot.
+const fetchPublic = async (
+  start: URL,
+  signal: AbortSignal,
+  headers: Record<string, string>
+): Promise<Page | null> => {
   let url = start;
   for (let hop = 0; hop < 6; hop++) {
-    if (!(await isPublicHost(url.hostname))) return null;
-    const res = await fetch(url, { ...init, redirect: "manual" });
-    const location = res.status >= 300 && res.status < 400 && res.headers.get("location");
-    if (!location) return res;
-    res.body?.cancel().catch(() => {});
-    url = new URL(location, url);
+    if (
+      !/^https?:$/.test(url.protocol) ||
+      !["", "80", "443"].includes(url.port) ||
+      url.username ||
+      url.password
+    ) {
+      return null;
+    }
+    const to = await resolvePublic(url.hostname);
+    if (!to) return null;
+
+    const res = await requestPinned(url, to, signal, headers);
+    const status = res.statusCode ?? 0;
+    const location = status >= 300 && status < 400 && res.headers.location;
+    if (location) {
+      res.destroy();
+      url = new URL(location, url);
+      continue;
+    }
+
+    const encoding = String(res.headers["content-encoding"] ?? "").trim().toLowerCase();
+    const decode = decoders[encoding as keyof typeof decoders];
+    const body: Readable = decode ? pipeline(res, decode(), () => {}) : res;
+    return { status, headers: res.headers, body };
   }
   return null;
 };
@@ -290,29 +417,26 @@ const charsetOf = (contentType: string, head: string) =>
   /<meta[^>]+charset=["']?([\w-]+)/i.exec(head)?.[1] ??
   "utf-8";
 
-const titleFromPage = async (url: URL) => {
+const titleFromPage = async (url: URL, signal: AbortSignal) => {
   try {
-    const res = await fetchPublic(url, {
-      signal: AbortSignal.timeout(5000),
-      headers: {
-        "User-Agent": USER_AGENT,
-        Accept: "text/html,application/xhtml+xml;q=0.9,*/*;q=0.5",
-      },
+    const res = await fetchPublic(url, signal, {
+      "User-Agent": USER_AGENT,
+      Accept: "text/html,application/xhtml+xml;q=0.9,*/*;q=0.5",
+      "Accept-Encoding": "gzip, deflate, br",
     });
     if (!res) return null;
 
     // Error pages and bot challenges have titles too. An unread body would
     // hold its connection open, so it's let go.
-    const type = res.headers.get("content-type") ?? "";
-    if (!res.ok || !res.body || !/html/i.test(type)) {
-      res.body?.cancel().catch(() => {});
+    const type = String(res.headers["content-type"] ?? "");
+    if (res.status < 200 || res.status > 299 || !/html/i.test(type)) {
+      res.body.destroy();
       return null;
     }
 
     // Read until the title (and og:title, or the end of <head>) is in, as
     // some servers take seconds to send the rest of a large page. The probe
     // maps bytes one to one, so it finds tags whatever the charset is.
-    const reader = res.body.getReader();
     const probe = new TextDecoder("windows-1252");
     const chunks: Uint8Array[] = [];
     let text = "";
@@ -323,20 +447,21 @@ const titleFromPage = async (url: URL) => {
       seen[key] ||= re.test(text);
     };
 
-    while (size < MAX_PAGE_BYTES) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      chunks.push(value);
-      size += value.length;
-      // Tags can straddle chunks, so look back a little
-      const from = Math.max(0, text.length - 64);
-      text += probe.decode(value, { stream: true });
-      check("title", /<\/title>/gi, from);
-      check("og", /og:title/gi, from);
-      check("body", /<body[\s>]/gi, from);
-      if (seen.title && (seen.og || seen.body)) break;
+    try {
+      for await (const value of res.body as AsyncIterable<Uint8Array>) {
+        chunks.push(value);
+        size += value.length;
+        // Tags can straddle chunks, so look back a little
+        const from = Math.max(0, text.length - 64);
+        text += probe.decode(value, { stream: true });
+        check("title", /<\/title>/gi, from);
+        check("og", /og:title/gi, from);
+        check("body", /<body[\s>]/gi, from);
+        if ((seen.title && (seen.og || seen.body)) || size >= MAX_PAGE_BYTES) break;
+      }
+    } finally {
+      res.body.destroy();
     }
-    reader.cancel().catch(() => {});
 
     let decoder: TextDecoder;
     try {
@@ -354,9 +479,12 @@ const titleFromPage = async (url: URL) => {
 
 export const fetchTitle = async (link: string) => {
   const url = new URL(link);
+  // One deadline for the whole lookup, so saving a link never waits on a
+  // slow site; past it the link is saved without a (fetched) title
+  const signal = AbortSignal.timeout(TOTAL_TIMEOUT_MS);
   const title =
-    (await titleFromApi(url)) ??
-    (await titleFromPage(url)) ??
+    (await titleFromApi(url, signal)) ??
+    (await titleFromPage(url, signal)) ??
     titleFromSlug(url);
   return title?.slice(0, MAX_TITLE) ?? null;
 };
