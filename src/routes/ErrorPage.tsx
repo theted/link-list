@@ -1,5 +1,6 @@
 import { Link } from "react-router-dom";
 import { Wordmark } from "@/components/Wordmark";
+import { useVisitCounter } from "@/hooks/useVisitCounter";
 
 type Props = { title?: string; message?: string };
 
@@ -23,9 +24,13 @@ export const ErrorPage = ({
   </div>
 );
 
-export const NotFound = () => (
-  <ErrorPage
-    title="Nothing lives at this address"
-    message="The page you followed doesn't exist in link-list."
-  />
-);
+export const NotFound = () => {
+  useVisitCounter();
+
+  return (
+    <ErrorPage
+      title="Nothing lives at this address"
+      message="The page you followed doesn't exist in link-list."
+    />
+  );
+};
