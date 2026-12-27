@@ -1,12 +1,16 @@
 import type { Category, Link } from "@/api";
 import { domainOf } from "@/helpers";
+import type { View } from "@/hooks/useView";
 import { matchesDate } from "@/lib/search";
 import { dateWords, type Group } from "@/lib/time";
+import { cn } from "@/lib/utils";
+import { LinkCover } from "./LinkCover";
 import { LinkRow } from "./LinkRow";
 import { Marked } from "./Marked";
 
 type Props = {
   group: Group<Link>;
+  view: View;
   // The icon of each site, by its domain
   icons: Map<string, string | undefined>;
   categories: Category[];
@@ -16,9 +20,15 @@ type Props = {
   onDelete: (link: Link) => void;
 };
 
+// The pictures line up with the rest of the page; the room around them, which
+// shows when one is pointed at, reaches past it
+export const coversClass =
+  "-mx-2 grid grid-cols-2 gap-x-0 gap-y-4 sm:gap-x-1 lg:grid-cols-3";
+
 // One period of the list, coloured by its age from edge to edge
 export const Band = ({
   group: { period, items },
+  view,
   icons,
   categories,
   showCategory,
@@ -30,6 +40,7 @@ export const Band = ({
   const words = dateWords(items[0].createdAt);
   const dateTerms = terms.filter((t) => matchesDate(words, t));
   const heading = `t-${period.key}-heading`;
+  const Item = view === "covers" ? LinkCover : LinkRow;
 
   return (
     <section
@@ -51,9 +62,9 @@ export const Band = ({
           </div>
         </header>
         {/* Isolated, so nothing in it rises above the heading that stays put */}
-        <ul className="isolate pb-5 md:py-6">
+        <ul className={cn("isolate", view === "covers" ? `${coversClass} pb-6 md:py-7` : "pb-5 md:py-6")}>
           {items.map((link) => (
-            <LinkRow
+            <Item
               key={link.clientKey ?? link.id}
               link={link}
               icon={icons.get(domainOf(link.url))}

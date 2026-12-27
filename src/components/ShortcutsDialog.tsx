@@ -9,6 +9,7 @@ const KEYS: [string[], string][] = [
   [["m"], "Move it to a category"],
   [["c"], "Copy its address"],
   [["Delete"], "Delete it"],
+  [["v"], "Show pictures of the pages, or the list again"],
   [["Esc"], "Clear the search"],
 ];
 
