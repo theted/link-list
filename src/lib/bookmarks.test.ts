@@ -16,6 +16,7 @@ describe("toBookmarksFile", () => {
       link(1, 'https://a.se/?q="x"&y=1', "<script>alert(1)</script> & co", 1),
       link(2, "https://b.se/", null, null),
       link(3, "javascript:alert(1)", "old", null),
+      link(4, "old.example/page", null, 1),
     ],
     [{ id: 1, name: "Tom & Jerry" }]
   );
@@ -24,6 +25,10 @@ describe("toBookmarksFile", () => {
     expect(file).toContain("<DT><H3>Tom &amp; Jerry</H3>");
     expect(file).toContain('ADD_DATE="1791979200"');
     expect(file).toContain('<A HREF="https://b.se/" ADD_DATE="1791979200">b.se</A>');
+  });
+
+  it("gives an old address without a scheme one", () => {
+    expect(file).toContain('<A HREF="https://old.example/page" ADD_DATE="1791979200">old.example/page</A>');
   });
 
   it("escapes what's in the links, and leaves out what isn't one", () => {

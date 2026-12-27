@@ -1,5 +1,5 @@
 import type { Category, Link } from "@/api";
-import { displayUrl } from "@/helpers";
+import { displayUrl, safeHref } from "@/helpers";
 
 const escape = (text: string) =>
   text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
@@ -13,7 +13,11 @@ const entry = (link: Link) =>
 
 // The bookmarks file every browser can import, with a folder per category
 export const toBookmarksFile = (links: Link[], categories: Category[]) => {
-  const web = links.filter((l) => /^https?:/i.test(l.url));
+  // As the list opens them: an old row without a scheme gets one
+  const web = links.flatMap((l) => {
+    const url = safeHref(l.url);
+    return url ? [{ ...l, url }] : [];
+  });
   const folders = categories.map((category) => {
     const inside = web.filter((l) => l.categoryId === category.id);
     return `<DT><H3>${escape(category.name)}</H3>\n<DL><p>\n${inside.map(entry).join("\n")}\n</DL><p>`;
