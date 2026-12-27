@@ -19,10 +19,11 @@ export const fetchTitle = async (link: string) => {
   const url = new URL(link);
   // One deadline for the whole lookup, so saving a link never waits on a
   // slow site; past it the link is saved without a (fetched) title
+  const until = performance.now() + TOTAL_TIMEOUT_MS;
   const signal = AbortSignal.timeout(TOTAL_TIMEOUT_MS);
   const title =
     (await titleFromApi(url, signal)) ??
-    (await titleFromPage(url, signal)) ??
+    (await titleFromPage(url, signal, until)) ??
     titleFromSlug(url);
   return title && tidyTitle(title);
 };
