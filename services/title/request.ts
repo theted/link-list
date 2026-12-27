@@ -48,7 +48,15 @@ const decoders = {
   br: zlib.createBrotliDecompress,
 };
 
-type Page = { status: number; headers: IncomingMessage["headers"]; body: Readable };
+// `url` is where the redirects ended
+type Page = { url: URL; status: number; headers: IncomingMessage["headers"]; body: Readable };
+
+// Overridable for tests only
+export type FetchHooks = {
+  find?: (host: string) => Promise<Answer[]>;
+  isPrivate?: (ip: string) => boolean;
+  ports?: string[];
+};
 
 const requestPinned = (
   url: URL,
@@ -83,12 +91,7 @@ export const fetchPublic = async (
   start: URL,
   signal: AbortSignal,
   headers: Record<string, string>,
-  // Overridable for tests only
-  hooks: {
-    find?: (host: string) => Promise<Answer[]>;
-    isPrivate?: (ip: string) => boolean;
-    ports?: string[];
-  } = {}
+  hooks: FetchHooks = {}
 ): Promise<Page | null> => {
   const ports = hooks.ports ?? ["", "80", "443"];
   let url = start;
@@ -126,7 +129,7 @@ export const fetchPublic = async (
     const encoding = String(res.headers["content-encoding"] ?? "").trim().toLowerCase();
     const decode = decoders[encoding as keyof typeof decoders];
     const body: Readable = decode ? pipeline(res, decode(), () => {}) : res;
-    return { status, headers: res.headers, body };
+    return { url, status, headers: res.headers, body };
   }
   return null;
 };

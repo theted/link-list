@@ -1,5 +1,7 @@
 import {
+  customType,
   pgTable,
+  primaryKey,
   serial,
   text,
   varchar,
@@ -7,6 +9,8 @@ import {
   timestamp,
   uniqueIndex,
 } from "drizzle-orm/pg-core";
+
+const bytea = customType<{ data: Buffer }>({ dataType: () => "bytea" });
 
 export const users = pgTable(
   "users",
@@ -35,3 +39,21 @@ export const categories = pgTable("categories", {
   name: varchar("name", { length: 256 }),
   userId: integer("user_id").references(() => users.id),
 });
+
+// Site icons and preview pictures of saved pages, fetched when they're first
+// asked for (services/pictures). Only a cache: it can be emptied at any time,
+// and a link takes its pictures along when it's deleted.
+export const pictures = pgTable(
+  "pictures",
+  {
+    linkId: integer("link_id")
+      .notNull()
+      .references(() => links.id, { onDelete: "cascade" }),
+    kind: varchar("kind", { length: 8, enum: ["icon", "cover"] }).notNull(),
+    // Both null when the site had none to give
+    type: varchar("type", { length: 64 }),
+    bytes: bytea("bytes"),
+    fetchedAt: timestamp("fetched_at").notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.linkId, t.kind] })]
+);

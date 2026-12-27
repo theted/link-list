@@ -69,7 +69,7 @@ export const normalizeUrl = (input: unknown) => {
   return url.toString();
 };
 
-const youTubeVideo = (url: URL) => {
+export const youTubeVideo = (url: URL) => {
   const host = url.hostname.replace(/^(www|m|music)\./, "");
   if (host === "youtu.be") return url.pathname.slice(1).split("/")[0] || null;
   if (host !== "youtube.com") return null;

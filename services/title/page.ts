@@ -41,6 +41,13 @@ export const readHead = async (body: AsyncIterable<Uint8Array>, until: number) =
   return { bytes: Buffer.concat(chunks), start };
 };
 
+// What a page is asked for with
+export const PAGE_HEADERS = {
+  "User-Agent": USER_AGENT,
+  Accept: "text/html,application/xhtml+xml;q=0.9,*/*;q=0.5",
+  "Accept-Encoding": "gzip, deflate, br",
+};
+
 const charsetOf = (contentType: string, head: string) =>
   /charset=["']?([\w-]+)/i.exec(contentType)?.[1] ??
   /<meta[^>]+charset=["']?([\w-]+)/i.exec(head)?.[1] ??
@@ -48,11 +55,7 @@ const charsetOf = (contentType: string, head: string) =>
 
 export const titleFromPage = async (url: URL, signal: AbortSignal, until: number) => {
   try {
-    const res = await fetchPublic(url, signal, {
-      "User-Agent": USER_AGENT,
-      Accept: "text/html,application/xhtml+xml;q=0.9,*/*;q=0.5",
-      "Accept-Encoding": "gzip, deflate, br",
-    });
+    const res = await fetchPublic(url, signal, PAGE_HEADERS);
     if (!res) return null;
 
     // Error pages and bot challenges have titles too. An unread body would
