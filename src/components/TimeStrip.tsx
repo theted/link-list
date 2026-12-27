@@ -7,7 +7,7 @@ const sectionOf = (key: string) => document.getElementById(`t-${key}`);
 
 // The key of the period being read: the last one whose top has passed under
 // the strip
-const useCurrentPeriod = (keys: string[], strip: React.RefObject<HTMLElement>) => {
+const useCurrentPeriod = (keys: string[], strip: React.RefObject<HTMLElement | null>) => {
   const [current, setCurrent] = useState(keys[0]);
 
   useEffect(() => {

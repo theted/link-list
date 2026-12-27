@@ -1,4 +1,4 @@
-import React, { useCallback, useContext, useRef, useState } from "react";
+import { createContext, useCallback, useContext, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 
 type Toast = {
@@ -9,7 +9,7 @@ type Toast = {
 
 type ShowToast = (toast: Omit<Toast, "id">) => void;
 
-const ToastContext = React.createContext<ShowToast>(() => {});
+const ToastContext = createContext<ShowToast>(() => {});
 
 const DURATION = 6000;
 
@@ -32,7 +32,7 @@ export const ToastProvider = ({ children }: { children: React.ReactNode }) => {
   );
 
   return (
-    <ToastContext.Provider value={show}>
+    <ToastContext value={show}>
       {children}
       <div
         aria-live="polite"
@@ -65,7 +65,7 @@ export const ToastProvider = ({ children }: { children: React.ReactNode }) => {
           ))}
         </AnimatePresence>
       </div>
-    </ToastContext.Provider>
+    </ToastContext>
   );
 };
 
