@@ -1,6 +1,5 @@
 import express, { NextFunction, Request, Response } from "express";
 import path from "path";
-import cookieParser from "cookie-parser";
 import cors from "cors";
 import { migrate } from "drizzle-orm/node-postgres/migrator";
 import { host, port } from "./config";
@@ -17,7 +16,6 @@ await migrate(db, { migrationsFolder: path.join(__dirname, "db", "migrations") }
 const app = express();
 
 app.use(cors());
-app.use(cookieParser());
 app.use(express.urlencoded({ extended: false }));
 app.use(express.json());
 app.use(express.static(path.join(__dirname, "dist")));
