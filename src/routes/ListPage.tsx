@@ -7,6 +7,7 @@ import { EmptyList } from "@/components/EmptyList";
 import { ListSkeleton } from "@/components/ListSkeleton";
 import { Notice, textLinkClass } from "@/components/Notice";
 import { Omnibar } from "@/components/Omnibar";
+import { SaveAnywhereDialog } from "@/components/SaveAnywhereDialog";
 import { ShortcutsDialog } from "@/components/ShortcutsDialog";
 import { TimeStrip } from "@/components/TimeStrip";
 import { UserMenu } from "@/components/UserMenu";
@@ -28,10 +29,11 @@ export const ListPage = () => {
   const links = linksQuery.data ?? NO_LINKS;
   const categories = categoriesQuery.data ?? NO_CATEGORIES;
   const [query, setQuery] = useState("");
-  const [dialog, setDialog] = useState<"shortcuts" | null>(null);
+  const [dialog, setDialog] = useState<"shortcuts" | "anywhere" | null>(null);
   const now = useNow();
 
   const showShortcuts = useCallback(() => setDialog("shortcuts"), []);
+  const showAnywhere = useCallback(() => setDialog("anywhere"), []);
   const closeDialog = useCallback(() => setDialog(null), []);
   useListKeys(showShortcuts);
 
@@ -171,7 +173,7 @@ export const ListPage = () => {
         <div className="page flex h-full items-center gap-3 sm:gap-5 md:gap-8">
           <Wordmark className="shrink-0 md:w-[var(--margin)]" />
           <Omnibar value={query} onChange={setQuery} category={active} found={shown.length} />
-          <UserMenu onShortcuts={showShortcuts} />
+          <UserMenu onShortcuts={showShortcuts} onSaveAnywhere={showAnywhere} />
         </div>
       </header>
       <h1 className="sr-only">{active?.name ?? "All links"}</h1>
@@ -179,6 +181,7 @@ export const ListPage = () => {
       <main className="flex flex-1 flex-col">{list()}</main>
 
       {dialog === "shortcuts" && <ShortcutsDialog onClose={closeDialog} />}
+      {dialog === "anywhere" && <SaveAnywhereDialog onClose={closeDialog} />}
     </div>
   );
 };

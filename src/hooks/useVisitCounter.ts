@@ -18,9 +18,12 @@ export const useVisitCounter = () => {
   const { signedIn } = useAuth();
   // Signed in, /login redirects to / at once; count only where that lands
   const redirecting = signedIn && pathname === "/login";
+  // /save opens from the page being saved, so its referrer would tell the
+  // counter which site that is
+  const saving = pathname === "/save";
 
   useEffect(() => {
-    if (redirecting || pathname === counted) return;
+    if (redirecting || saving || pathname === counted) return;
     counted = pathname;
     views += 1;
     const referrer =
@@ -28,5 +31,5 @@ export const useVisitCounter = () => {
     // Chromium fetches an image URL only once per page, whatever its cache
     // headers say, so each view needs its own URL. The counter ignores n
     new Image().src = `${PIXEL}${referrer}&n=${views}`;
-  }, [pathname, redirecting]);
+  }, [pathname, redirecting, saving]);
 };

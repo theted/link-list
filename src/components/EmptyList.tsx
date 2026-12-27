@@ -1,3 +1,5 @@
+import { BookmarkletButton } from "./SaveAnywhereDialog";
+
 // Before the first link: the empty water, how to put something in it, and
 // what the colours will mean
 export const EmptyList = () => (
@@ -20,6 +22,12 @@ export const EmptyList = () => (
         own title. New links float at the top and sink as they get older, so how deep one lies
         tells you when you saved it.
       </p>
+      <div className="mt-10 touch:hidden">
+        <p className="mb-3 max-w-[46ch] text-base">
+          Or save without coming here. Drag this to your bookmarks bar and press it on any page:
+        </p>
+        <BookmarkletButton />
+      </div>
     </div>
   </section>
 );
