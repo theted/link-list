@@ -4,7 +4,7 @@ import type { Category } from "@/api";
 import { isTyping } from "@/helpers";
 import { focusFirstRow, openFirstRow } from "@/hooks/useListKeys";
 import { useFindSaved, useSaveLinks } from "@/hooks/useSaveLinks";
-import { addressesIn, addressIn, isPlainlyAddress } from "@/lib/address";
+import { addressesIn, isClearlyAddress, isPlainlyAddress, wordsIn } from "@/lib/address";
 import { cn } from "@/lib/utils";
 
 type Props = {
@@ -35,10 +35,12 @@ export const Omnibar = ({ value, onChange, category, found }: Props) => {
   });
   const findSaved = useFindSaved();
 
-  const address = addressIn(value);
-  const saved = address ? findSaved(address) : undefined;
+  // One address or several, as when some of those pasted couldn't be saved
+  const addresses = addressesIn(value);
+  const unsaved = addresses.filter((a) => !findSaved(a)).length;
+  const canSave = unsaved > 0;
   // "node.js" may be a site or a search; with links found, it's a search
-  const enterSaves = address !== null && !saved && (isPlainlyAddress(value) || found === 0);
+  const enterSaves = canSave && (wordsIn(value).every(isPlainlyAddress) || found === 0);
 
   const change = (text: string) => {
     clearNotice();
@@ -59,10 +61,17 @@ export const Omnibar = ({ value, onChange, category, found }: Props) => {
     // Pasted into other text, it's part of that text
     if (here && field && field.value && field.selectionEnd! - field.selectionStart! < field.value.length) return;
 
-    const addresses = addressesIn(event.clipboardData?.getData("text") ?? "");
-    if (addresses.length === 0) return;
+    const words = wordsIn(event.clipboardData?.getData("text") ?? "");
+    const pasted = addressesIn(words.join(" "));
+    if (pasted.length === 0) return;
     event.preventDefault();
-    saveAll(addresses);
+    if (words.every(isClearlyAddress)) {
+      saveAll(pasted);
+    } else {
+      // Perhaps an address: looked up, with a button to save it
+      change(words.join(" "));
+      field?.focus();
+    }
   });
   useEffect(() => {
     const onPaste = (event: ClipboardEvent) => paste(event);
@@ -70,7 +79,7 @@ export const Omnibar = ({ value, onChange, category, found }: Props) => {
     return () => document.removeEventListener("paste", onPaste);
   }, []);
 
-  const Icon = address ? Link2 : Search;
+  const Icon = addresses.length > 0 ? Link2 : Search;
 
   return (
     <form
@@ -78,12 +87,20 @@ export const Omnibar = ({ value, onChange, category, found }: Props) => {
       className="relative min-w-0 flex-1"
       onSubmit={(e) => {
         e.preventDefault();
-        if (enterSaves) saveAll([address]);
+        if (enterSaves) saveAll(addresses);
         else if (value.trim()) openFirstRow();
       }}
     >
       <label className="flex h-12 items-center gap-3 rounded-2xl bg-field pl-4 pr-1.5 ring-1 ring-inset ring-rule transition-shadow duration-150 focus-within:ring-2 focus-within:ring-link">
-        <Icon className={cn("size-5 shrink-0", address ? "text-link" : "text-ink-soft")} aria-hidden />
+        <Icon
+          className={cn(
+            "size-5 shrink-0",
+            addresses.length > 0 ? "text-link" : "text-ink-soft",
+            // On a phone the address needs the room more
+            canSave && "max-sm:hidden"
+          )}
+          aria-hidden
+        />
         <span className="sr-only">Paste a link to save it, or type to find one</span>
         <input
           ref={input}
@@ -115,8 +132,14 @@ export const Omnibar = ({ value, onChange, category, found }: Props) => {
             /
           </kbd>
         )}
-        {value && !address && (
-          <span aria-live="polite" className="shrink-0 whitespace-nowrap text-xs tabular-nums text-ink-soft">
+        {value && !enterSaves && (
+          <span
+            aria-live="polite"
+            className={cn(
+              "shrink-0 whitespace-nowrap text-xs tabular-nums text-ink-soft",
+              canSave && "max-sm:hidden"
+            )}
+          >
             {found} found
           </span>
         )}
@@ -133,13 +156,13 @@ export const Omnibar = ({ value, onChange, category, found }: Props) => {
             <X className="size-4.5" aria-hidden />
           </button>
         )}
-        {address && !saved && (
+        {canSave && (
           <button
             type="button"
-            onClick={() => saveAll([address])}
+            onClick={() => saveAll(addresses)}
             className={cn(actionClass, enterSaves ? "bg-link text-paper" : "bg-ink/10 text-ink")}
           >
-            Save
+            {unsaved > 1 ? `Save ${unsaved}` : "Save"}
           </button>
         )}
       </label>

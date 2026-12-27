@@ -8,7 +8,8 @@ New links float at the top and sink as they get older. The deeper the blue, the 
 saved, also in search results.
 
 - **Save:** paste an address anywhere on the page, or several at once. It's saved under the page's
-  own title, in the category you're viewing. A link you already have is pointed out instead.
+  own title, in the category you're viewing. A link you already have is pointed out instead, and a
+  name that only looks like an address (`node.js`) is searched for, with a button to save it.
 - **Find:** type in the same field. Every word has to match somewhere in the title, address or
   category, in any order, and accents don't matter. Months and years work too (`postgres october`).
   The strip under the categories shows how your links are spread over time, and jumps there.

@@ -16,6 +16,7 @@ import { plural } from "@/helpers";
 import { useListKeys } from "@/hooks/useListKeys";
 import { useNow } from "@/hooks/useNow";
 import { useTrash } from "@/hooks/useTrash";
+import { addressesIn, isClearlyAddress, wordsIn } from "@/lib/address";
 import { indexLinks, search, termsOf } from "@/lib/search";
 import { groupByPeriod, savedOn } from "@/lib/time";
 
@@ -53,6 +54,9 @@ export const ListPage = () => {
   const groups = useMemo(() => groupByPeriod(shown, now), [shown, now]);
   const elsewhere = everywhere.length - shown.length;
   const searching = terms.length > 0;
+  // Addresses that no link anywhere matches, or what may be some: "node.js"
+  const unsaved = everywhere.length === 0 ? addressesIn(asked).length : 0;
+  const toSave = unsaved > 0 && wordsIn(asked).every(isClearlyAddress);
 
   // Results start at the top, wherever the list was
   useEffect(() => {
@@ -112,10 +116,20 @@ export const ListPage = () => {
     if (links.length === 0) return <EmptyList />;
     if (shown.length === 0) {
       return searching ? (
-        <Notice title="Nothing found">
+        <Notice title={toSave ? "Not saved yet" : "Nothing found"}>
           <p className="wrap-anywhere">
-            No link{active ? ` in ${active.name}` : ""} has “{asked.trim()}” in its title, address,
-            category or month.
+            {toSave ? (
+              <>
+                Press Save to add {unsaved === 1 ? "this address" : `these ${unsaved} addresses`} to{" "}
+                {active?.name ?? "your list"}.
+              </>
+            ) : (
+              <>
+                No link{active ? ` in ${active.name}` : ""} has “{asked.trim()}” in its title,
+                address, category or month.
+                {unsaved > 0 && " If it's an address, press Save to add it."}
+              </>
+            )}
           </p>
           <p className="mt-4 flex flex-wrap gap-x-6 gap-y-2">
             {elsewhereLink}
