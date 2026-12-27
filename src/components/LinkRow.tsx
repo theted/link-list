@@ -21,11 +21,12 @@ type Props = {
   showCategory: boolean;
   terms: string[];
   onSite: (domain: string) => void;
+  onDelete: (link: Link) => void;
 };
 
 // Memoised: typing in the search field renders the list on every key
-export const LinkRow = memo(({ link, period, categories, showCategory, terms, onSite }: Props) => {
-  const { rename, move, remove, copy } = useLinkActions(link, categories);
+export const LinkRow = memo(({ link, period, categories, showCategory, terms, onSite, onDelete }: Props) => {
+  const { rename, move, copy } = useLinkActions(link, categories);
   const [editing, setEditing] = useState(false);
   // Touch screens have no hover to show the actions on
   const [open, setOpen] = useState(false);
@@ -39,7 +40,7 @@ export const LinkRow = memo(({ link, period, categories, showCategory, terms, on
 
   const deleteRow = () => {
     if (row.current?.contains(document.activeElement)) focusNextTo(row.current);
-    remove();
+    onDelete(link);
   };
 
   const onKeyDown = (event: React.KeyboardEvent) => {

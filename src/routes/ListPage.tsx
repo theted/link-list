@@ -12,15 +12,15 @@ import { ShortcutsDialog } from "@/components/ShortcutsDialog";
 import { TimeStrip } from "@/components/TimeStrip";
 import { UserMenu } from "@/components/UserMenu";
 import { Wordmark } from "@/components/Wordmark";
+import { plural } from "@/helpers";
 import { useListKeys } from "@/hooks/useListKeys";
 import { useNow } from "@/hooks/useNow";
+import { useTrash } from "@/hooks/useTrash";
 import { indexLinks, search, termsOf } from "@/lib/search";
 import { groupByPeriod, savedOn } from "@/lib/time";
 
 const NO_LINKS: Link[] = [];
 const NO_CATEGORIES: Category[] = [];
-
-const plural = (n: number) => (n === 1 ? "1 link" : `${n} links`);
 
 export const ListPage = () => {
   const { id } = useParams();
@@ -31,6 +31,7 @@ export const ListPage = () => {
   const [query, setQuery] = useState("");
   const [dialog, setDialog] = useState<"shortcuts" | "anywhere" | null>(null);
   const now = useNow();
+  const trash = useTrash();
 
   const showShortcuts = useCallback(() => setDialog("shortcuts"), []);
   const showAnywhere = useCallback(() => setDialog("anywhere"), []);
@@ -142,6 +143,7 @@ export const ListPage = () => {
             showCategory={categoryId === null}
             terms={terms}
             onSite={setQuery}
+            onDelete={trash.remove}
           />
         ))}
         <footer className={`depth-${groups.at(-1)!.period.depth} flex-1 bg-paper pb-24 text-ink-soft`}>

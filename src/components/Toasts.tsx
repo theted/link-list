@@ -1,34 +1,65 @@
 import { createContext, useCallback, useContext, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
+import { X } from "lucide-react";
 
 type Toast = {
-  id: number;
   message: string;
   action?: { label: string; run: () => void };
+  // Takes the place of the toast with the same key, and its time starts over
+  key?: string;
+  // Stays until it's answered or closed
+  lasting?: boolean;
+  // When it goes without its action having been used
+  onClose?: () => void;
 };
 
-type ShowToast = (toast: Omit<Toast, "id">) => void;
+type Shown = Toast & { id: number };
+
+export type ShowToast = (toast: Toast) => void;
 
 const ToastContext = createContext<ShowToast>(() => {});
 
 const DURATION = 6000;
 
 export const ToastProvider = ({ children }: { children: React.ReactNode }) => {
-  const [toasts, setToasts] = useState<Toast[]>([]);
+  const [toasts, setToasts] = useState<Shown[]>([]);
+  // The same list, for code that runs between renders
+  const current = useRef<Shown[]>([]);
+  const timers = useRef(new Map<number, ReturnType<typeof setTimeout>>());
   const nextId = useRef(0);
 
-  const dismiss = useCallback((id: number) => {
-    setToasts((all) => all.filter((t) => t.id !== id));
+  const set = useCallback((next: Shown[]) => {
+    current.current = next;
+    setToasts(next);
   }, []);
+
+  // Takes a toast away, and returns it if it was still there
+  const take = useCallback(
+    (id: number) => {
+      clearTimeout(timers.current.get(id));
+      timers.current.delete(id);
+      const toast = current.current.find((t) => t.id === id);
+      set(current.current.filter((t) => t.id !== id));
+      return toast;
+    },
+    [set]
+  );
 
   const show = useCallback<ShowToast>(
     (toast) => {
-      const id = ++nextId.current;
-      // Newest first, and never more than three on screen
-      setToasts((all) => [{ ...toast, id }, ...all].slice(0, 3));
-      setTimeout(() => dismiss(id), DURATION);
+      const same = toast.key && current.current.find((t) => t.key === toast.key);
+      const id = same ? same.id : ++nextId.current;
+      const all = [{ ...toast, id }, ...current.current.filter((t) => t.id !== id)];
+      set(all);
+      // Three at most, except that nothing goes early while it can be undone
+      for (const old of all.slice(3)) if (!old.action) take(old.id)?.onClose?.();
+
+      clearTimeout(timers.current.get(id));
+      if (!toast.lasting) {
+        timers.current.set(id, setTimeout(() => take(id)?.onClose?.(), DURATION));
+      }
     },
-    [dismiss]
+    [set, take]
   );
 
   return (
@@ -52,13 +83,20 @@ export const ToastProvider = ({ children }: { children: React.ReactNode }) => {
               {toast.action && (
                 <button
                   type="button"
-                  onClick={() => {
-                    toast.action?.run();
-                    dismiss(toast.id);
-                  }}
+                  onClick={() => take(toast.id)?.action?.run()}
                   className="h-9 shrink-0 rounded-xl px-3 font-semibold text-paper underline decoration-link decoration-2 underline-offset-4 transition-colors hover:bg-paper/10"
                 >
                   {toast.action.label}
+                </button>
+              )}
+              {toast.lasting && (
+                <button
+                  type="button"
+                  aria-label="Close"
+                  onClick={() => take(toast.id)?.onClose?.()}
+                  className="grid size-9 shrink-0 place-items-center rounded-xl transition-colors hover:bg-paper/10"
+                >
+                  <X className="size-4" aria-hidden />
                 </button>
               )}
             </motion.div>

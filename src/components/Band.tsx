@@ -10,10 +10,18 @@ type Props = {
   showCategory: boolean;
   terms: string[];
   onSite: (domain: string) => void;
+  onDelete: (link: Link) => void;
 };
 
 // One period of the list, coloured by its age from edge to edge
-export const Band = ({ group: { period, items }, categories, showCategory, terms, onSite }: Props) => {
+export const Band = ({
+  group: { period, items },
+  categories,
+  showCategory,
+  terms,
+  onSite,
+  onDelete,
+}: Props) => {
   // Marks the heading when it's the date that was searched for
   const words = dateWords(items[0].createdAt);
   const dateTerms = terms.filter((t) => matchesDate(words, t));
@@ -48,6 +56,7 @@ export const Band = ({ group: { period, items }, categories, showCategory, terms
               showCategory={showCategory}
               terms={terms}
               onSite={onSite}
+              onDelete={onDelete}
             />
           ))}
         </ul>

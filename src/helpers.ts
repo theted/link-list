@@ -35,6 +35,8 @@ export const isTyping = (target: EventTarget | null) =>
   (target.isContentEditable ||
     ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName));
 
+export const plural = (links: number) => (links === 1 ? "1 link" : `${links} links`);
+
 export const domainOf = (url: string) => {
   try {
     return new URL(url).hostname.replace(/^www\./, "");

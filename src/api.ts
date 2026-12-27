@@ -58,6 +58,9 @@ export const useCategories = () =>
     queryFn: () => request<Category[]>("categories"),
   });
 
+const newestFirst = (links: Link[]) =>
+  links.sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
+
 const tempId = () => -Date.now() - Math.random();
 
 type NewLink = {
@@ -81,7 +84,7 @@ export const useAddLink = () => {
       if (!queryClient.getQueryData(LINKS)) return;
       await queryClient.cancelQueries({ queryKey: LINKS });
       queryClient.setQueryData<Link[]>(LINKS, (old = []) =>
-        [
+        newestFirst([
           {
             id: key,
             clientKey: key,
@@ -93,7 +96,7 @@ export const useAddLink = () => {
             pending: true,
           },
           ...old,
-        ].sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt))
+        ])
       );
     },
     onSuccess: (link, { key }) => {
@@ -134,7 +137,7 @@ export const useUpdateLink = () => {
     onMutate: async (changes) => {
       const { id, title, category } = changes;
       await queryClient.cancelQueries({ queryKey: LINKS });
-      const previous = queryClient.getQueryData<Link[]>(LINKS);
+      const before = queryClient.getQueryData<Link[]>(LINKS)?.find((l) => l.id === id);
       queryClient.setQueryData<Link[]>(LINKS, (old = []) =>
         old.map((l) =>
           l.id === id
@@ -148,7 +151,7 @@ export const useUpdateLink = () => {
             : l
         )
       );
-      return { previous };
+      return { before };
     },
     onSuccess: (link, changes) => {
       // Renames and moves already show; only a refetched title is news
@@ -159,8 +162,11 @@ export const useUpdateLink = () => {
         )
       );
     },
-    onError: (_err, _vars, context) => {
-      queryClient.setQueryData(LINKS, context?.previous);
+    // Only this link: others may have changed in the meantime
+    onError: (_err, { id }, context) => {
+      queryClient.setQueryData<Link[]>(LINKS, (old) =>
+        old?.map((l) => (l.id === id && context?.before ? context.before : l))
+      );
     },
   });
 };
@@ -182,14 +188,12 @@ export const useDeleteLink = () => {
     mutationFn: (link: Link) => send<Link>("DELETE", `links/${link.id}`),
     onMutate: async (link) => {
       await queryClient.cancelQueries({ queryKey: LINKS });
-      const previous = queryClient.getQueryData<Link[]>(LINKS);
-      queryClient.setQueryData<Link[]>(LINKS, (old = []) =>
-        old.filter((l) => l.id !== link.id)
-      );
-      return { previous };
+      queryClient.setQueryData<Link[]>(LINKS, (old) => old?.filter((l) => l.id !== link.id));
     },
-    onError: (_err, _link, context) => {
-      queryClient.setQueryData(LINKS, context?.previous);
+    onError: (_err, link) => {
+      queryClient.setQueryData<Link[]>(LINKS, (old) =>
+        old && newestFirst([...old.filter((l) => l.id !== link.id), link])
+      );
     },
   });
 };
