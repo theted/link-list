@@ -1,12 +1,16 @@
 import { useEffect, useRef, useState } from "react";
-import { Keyboard, LogOut, type LucideIcon } from "lucide-react";
+import { Download, Keyboard, LogOut, type LucideIcon } from "lucide-react";
+import { useCategories, useLinks } from "@/api";
 import { useAuth } from "@/AuthProvider";
+import { downloadBookmarks } from "@/lib/bookmarks";
 import { cn } from "@/lib/utils";
 
 type Props = { onShortcuts: () => void };
 
 export const UserMenu = ({ onShortcuts }: Props) => {
   const { profile, signOut } = useAuth();
+  const { data: links = [] } = useLinks();
+  const { data: categories = [] } = useCategories();
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
@@ -36,6 +40,7 @@ export const UserMenu = ({ onShortcuts }: Props) => {
   };
 
   const items: { icon: LucideIcon; label: string; run: () => void; className?: string }[] = [
+    { icon: Download, label: "Download as bookmarks", run: () => downloadBookmarks(links, categories) },
     { icon: Keyboard, label: "Keyboard shortcuts", run: onShortcuts, className: "touch:hidden" },
     { icon: LogOut, label: "Sign out", run: signOut },
   ];
