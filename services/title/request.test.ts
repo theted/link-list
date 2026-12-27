@@ -1,7 +1,7 @@
 import http from "node:http";
 import type { AddressInfo } from "node:net";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { fetchPublic } from "./title";
+import { fetchPublic } from "./request";
 
 let server: http.Server;
 let port: number;
