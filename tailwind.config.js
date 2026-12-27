@@ -1,3 +1,5 @@
+import plugin from "tailwindcss/plugin";
+
 /** @type {import('tailwindcss').Config} */
 const token = (name) => `rgb(var(--${name}) / <alpha-value>)`;
 
@@ -8,6 +10,7 @@ export default {
       colors: {
         paper: token("paper"),
         surface: token("surface"),
+        field: token("field"),
         ink: token("ink"),
         "ink-soft": token("ink-soft"),
         rule: token("rule"),
@@ -29,5 +32,5 @@ export default {
       },
     },
   },
-  plugins: [],
+  plugins: [plugin(({ addVariant }) => addVariant("touch", "@media (hover: none)"))],
 };

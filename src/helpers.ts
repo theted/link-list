@@ -46,29 +46,3 @@ export const domainOf = (url: string) => {
 // Shows the URL without its scheme, which is noise when skimming a list
 export const displayUrl = (url: string) =>
   url.replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, "");
-
-const dayFormat = new Intl.DateTimeFormat("en-GB", {
-  day: "numeric",
-  month: "short",
-});
-const yearFormat = new Intl.DateTimeFormat("en-GB", {
-  day: "numeric",
-  month: "short",
-  year: "numeric",
-});
-
-export const formatSaved = (iso: string) => {
-  const date = new Date(iso);
-  const today = new Date();
-  const days = Math.round(
-    (new Date(today.toDateString()).getTime() -
-      new Date(date.toDateString()).getTime()) /
-      86_400_000
-  );
-
-  if (days <= 0) return "Today";
-  if (days === 1) return "Yesterday";
-  return date.getFullYear() === today.getFullYear()
-    ? dayFormat.format(date)
-    : yearFormat.format(date);
-};

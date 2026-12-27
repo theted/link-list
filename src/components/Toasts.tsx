@@ -46,9 +46,9 @@ export const ToastProvider = ({ children }: { children: React.ReactNode }) => {
               initial={{ opacity: 0, y: 16, scale: 0.96 }}
               animate={{ opacity: 1, y: 0, scale: 1 }}
               exit={{ opacity: 0, scale: 0.96, transition: { duration: 0.12 } }}
-              className="pointer-events-auto flex items-center gap-4 rounded-full bg-ink py-2 pl-5 pr-2 text-sm text-paper shadow-[0_8px_30px_rgb(var(--ink)/0.25)]"
+              className="pointer-events-auto flex max-w-full items-center gap-3 rounded-2xl bg-ink py-2 pl-5 pr-2 text-sm text-paper shadow-[0_10px_34px_rgb(1_8_37/0.45)] ring-1 ring-paper/20"
             >
-              <span>{toast.message}</span>
+              <span className="min-w-0 py-1 pr-3 [overflow-wrap:anywhere]">{toast.message}</span>
               {toast.action && (
                 <button
                   type="button"
@@ -56,7 +56,7 @@ export const ToastProvider = ({ children }: { children: React.ReactNode }) => {
                     toast.action?.run();
                     dismiss(toast.id);
                   }}
-                  className="rounded-full px-3 py-1 font-semibold text-paper underline decoration-link decoration-2 underline-offset-4 transition-colors hover:bg-paper/10"
+                  className="h-9 shrink-0 rounded-xl px-3 font-semibold text-paper underline decoration-link decoration-2 underline-offset-4 transition-colors hover:bg-paper/10"
                 >
                   {toast.action.label}
                 </button>

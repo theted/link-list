@@ -1,229 +1,205 @@
-import { forwardRef, useRef, useState } from "react";
+import { memo, useRef, useState } from "react";
 import { Link as RouterLink } from "react-router";
-import { AnimatePresence, motion } from "motion/react";
-import { FolderInput, Pencil, Trash2 } from "lucide-react";
-import {
-  addLinkVariables,
-  Category,
-  Link,
-  useAddLink,
-  useDeleteLink,
-  useUpdateLink,
-} from "@/api";
-import { displayUrl, domainOf, formatSaved, safeHref } from "@/helpers";
-import { Favicon } from "@/components/Favicon";
-import { useToast } from "@/components/Toasts";
+import { Copy, Ellipsis, FolderInput, Pencil, Trash2 } from "lucide-react";
+import type { Category, Link } from "@/api";
+import { displayUrl, domainOf, safeHref } from "@/helpers";
+import { useLinkActions } from "@/hooks/useLinkActions";
+import { focusNextTo } from "@/hooks/useListKeys";
+import { type Period, savedAt, savedAtFull } from "@/lib/time";
 import { cn } from "@/lib/utils";
-
-const iconButton =
-  "grid size-8 place-items-center rounded-lg text-ink-soft transition-colors hover:bg-paper hover:text-ink";
+import { Favicon } from "./Favicon";
+import { IconButton, iconButtonClass } from "./IconButton";
+import { Marked } from "./Marked";
+import { MoveSelect } from "./MoveSelect";
+import { TitleInput } from "./TitleInput";
 
 type Props = {
   link: Link;
+  period: Period;
   categories: Category[];
   showCategory: boolean;
-  // Position in the list, for a short staggered entrance
-  index: number;
+  terms: string[];
+  onSite: (domain: string) => void;
 };
 
-const spring = { type: "spring", stiffness: 560, damping: 38 } as const;
+// Memoised: typing in the search field renders the list on every key
+export const LinkRow = memo(({ link, period, categories, showCategory, terms, onSite }: Props) => {
+  const { rename, move, remove, copy } = useLinkActions(link, categories);
+  const [editing, setEditing] = useState(false);
+  // Touch screens have no hover to show the actions on
+  const [open, setOpen] = useState(false);
+  const row = useRef<HTMLLIElement>(null);
+  const title = useRef<HTMLAnchorElement>(null);
+  const select = useRef<HTMLSelectElement>(null);
 
-export const LinkRow = forwardRef<HTMLLIElement, Props>(
-  ({ link, categories, showCategory, index }, ref) => {
-    const toast = useToast();
-    const addLink = useAddLink();
-    const updateLink = useUpdateLink();
-    const deleteLink = useDeleteLink();
-    const [editing, setEditing] = useState(false);
-    // Enter closes the field, and its blur on the way out mustn't save twice
-    const closed = useRef(false);
+  const domain = domainOf(link.url);
+  const category = categories.find((c) => c.id === link.categoryId);
+  const label = (!link.pending && link.title) || displayUrl(link.url);
 
-    const edit = () => {
-      closed.current = false;
-      setEditing(true);
-    };
+  const deleteRow = () => {
+    if (row.current?.contains(document.activeElement)) focusNextTo(row.current);
+    remove();
+  };
 
-    const stopEditing = () => {
-      closed.current = true;
-      setEditing(false);
-    };
+  const onKeyDown = (event: React.KeyboardEvent) => {
+    if (event.target !== title.current || event.ctrlKey || event.metaKey || event.altKey) return;
+    const action = {
+      e: () => setEditing(true),
+      m: () => {
+        select.current?.focus();
+        // Not every browser opens a select from code; focused, a key does it
+        select.current?.showPicker?.();
+      },
+      c: copy,
+      Delete: deleteRow,
+    }[event.key];
+    if (!action || link.pending) return;
+    event.preventDefault();
+    action();
+  };
 
-    const domain = domainOf(link.url);
-    const category = categories.find((c) => c.id === link.categoryId);
-    const label = link.title ?? displayUrl(link.url);
+  return (
+    <li
+      ref={row}
+      data-row
+      data-link-id={link.id}
+      onKeyDown={onKeyDown}
+      className={cn(
+        "group relative -mx-3 flex items-start gap-x-3 rounded-xl px-3 py-2.5 focus-within:bg-surface hover:bg-surface lg:grid lg:items-center lg:gap-x-4 lg:py-2",
+        showCategory
+          ? "lg:grid-cols-[1.5rem_minmax(0,1fr)_10rem_7rem_5.5rem]"
+          : "lg:grid-cols-[1.5rem_minmax(0,1fr)_10rem_5.5rem]"
+      )}
+    >
+      {/* A link added a moment ago glows briefly, so the eye finds it */}
+      {link.addedAt !== undefined && Date.now() - link.addedAt < 3000 && (
+        <span key={link.addedAt} aria-hidden className="glow pointer-events-none absolute inset-0 rounded-xl" />
+      )}
+      <Favicon domain={domain} className="mt-px lg:mt-0" />
 
-    // Enter saves, and with the field empty fetches the page's title again
-    // even when there was none; leaving the field only saves a change
-    const rename = (value: string, { submitted }: { submitted: boolean }) => {
-      if (closed.current) return;
-      stopEditing();
-      const title = value.trim();
-      const unchanged = title === (link.title ?? "");
-      if (unchanged && (title || !submitted)) return;
-
-      updateLink.mutate(
-        { id: link.id, title },
-        {
-          onSuccess: (saved) => {
-            if (!title && !saved.title) {
-              toast({ message: "That page didn't give a title, so it shows its address" });
-            }
-          },
-          onError: (err) => toast({ message: `Couldn't rename the link: ${err.message}` }),
-        }
-      );
-    };
-
-    const move = (value: string) => {
-      const to = value ? Number(value) : null;
-      const from = link.categoryId;
-      const target = categories.find((c) => c.id === to);
-      updateLink.mutate(
-        { id: link.id, category: to },
-        { onError: (err) => toast({ message: `Couldn't move the link: ${err.message}` }) }
-      );
-      toast({
-        message: target ? `Moved to ${target.name}` : "Removed from its category",
-        action: {
-          label: "Undo",
-          run: () => updateLink.mutate({ id: link.id, category: from }),
-        },
-      });
-    };
-
-    const remove = () => {
-      deleteLink.mutate(link, {
-        onError: (err) => toast({ message: `Couldn't delete the link: ${err.message}` }),
-      });
-      toast({
-        message: "Link deleted",
-        action: {
-          label: "Undo",
-          run: () =>
-            addLink.mutate(
-              addLinkVariables({
-                url: link.url,
-                title: link.title,
-                category: link.categoryId,
-                createdAt: link.createdAt,
-              })
-            ),
-        },
-      });
-    };
-
-    return (
-      <motion.li
-        ref={ref}
-        layout="position"
-        initial={{ opacity: 0, y: -8 }}
-        animate={{
-          opacity: 1,
-          y: 0,
-          transition: { ...spring, delay: Math.min(index, 12) * 0.03 },
-        }}
-        exit={{ opacity: 0, x: -12, transition: { duration: 0.14 } }}
-        transition={spring}
-        data-link-id={link.id}
-        className="group relative -mx-3 flex items-start gap-3 rounded-xl px-3 py-3 transition-colors focus-within:bg-surface hover:bg-surface"
-      >
-        {/* A link added a moment ago glows briefly, so the eye finds it */}
-        {link.addedAt !== undefined && Date.now() - link.addedAt < 3000 && (
-          <motion.span
-            key={link.addedAt}
-            aria-hidden
-            initial={{ opacity: 1 }}
-            animate={{ opacity: 0 }}
-            transition={{ delay: 0.5, duration: 1.4, ease: "easeOut" }}
-            className="pointer-events-none absolute inset-0 rounded-xl bg-link/10"
-          />
-        )}
-        <Favicon domain={domain} className="mt-[3px]" />
-
-        <div className="min-w-0 flex-1">
+      <div className="min-w-0 flex-1 lg:contents">
+        <div className="min-w-0">
           {editing ? (
-            <input
-              autoFocus
-              defaultValue={link.title ?? ""}
-              placeholder="Leave empty for the page's own title"
-              maxLength={256}
-              aria-label="Link title"
-              onFocus={(e) => e.currentTarget.select()}
-              onKeyDown={(e) => {
-                if (e.key === "Enter") rename(e.currentTarget.value, { submitted: true });
-                if (e.key === "Escape") stopEditing();
+            <TitleInput
+              title={link.title}
+              onDone={(next) => {
+                setEditing(false);
+                if (next !== null) rename(next);
+                requestAnimationFrame(() => title.current?.focus());
               }}
-              onBlur={(e) => rename(e.currentTarget.value, { submitted: false })}
-              className="-my-0.5 w-full rounded-md bg-paper px-1.5 py-0.5 -mx-1.5 text-base font-semibold outline-none ring-2 ring-link/40"
             />
           ) : (
-            <AnimatePresence mode="popLayout" initial={false}>
-              <motion.a
-                key={link.pending ? "pending" : "saved"}
-                href={safeHref(link.url)}
-                target="_blank"
-                rel="noopener noreferrer"
-                initial={{ opacity: 0, filter: "blur(4px)" }}
-                animate={{ opacity: 1, filter: "blur(0px)" }}
-                transition={{ duration: 0.22 }}
-                className={cn(
-                  "line-clamp-2 text-base leading-snug decoration-2 underline-offset-4 [overflow-wrap:anywhere] hover:underline",
-                  link.pending
-                    ? "animate-pulse text-ink-soft"
-                    : "font-semibold text-link visited:text-visited"
-                )}
-              >
-                {link.pending ? displayUrl(link.url) : label}
-              </motion.a>
-            </AnimatePresence>
+            <a
+              ref={title}
+              data-title
+              href={safeHref(link.url)}
+              target="_blank"
+              rel="noopener noreferrer"
+              className={cn(
+                // The whole row opens the link; what else is in it lies above
+                "line-clamp-2 text-base leading-snug underline-offset-4 [overflow-wrap:anywhere] after:absolute after:inset-0 after:rounded-xl focus-visible:outline-none focus-visible:after:outline focus-visible:after:outline-2 focus-visible:after:outline-link group-hover:underline group-hover:decoration-2",
+                link.pending
+                  ? "animate-pulse text-ink-soft"
+                  : "font-semibold text-link visited:text-visited"
+              )}
+            >
+              <Marked text={label} terms={terms} />
+            </a>
           )}
-          <p className="flex min-w-0 gap-3 text-xs text-ink-soft">
-            <span className="truncate">{domain}</span>
-            {showCategory && category && (
+        </div>
+
+        <div className="mt-0.5 flex min-w-0 items-baseline gap-x-3 text-xs text-ink-soft lg:contents">
+          <button
+            type="button"
+            title={`Show only ${domain}`}
+            onClick={() => onSite(domain)}
+            className="relative z-10 min-w-0 truncate text-left hover:text-ink hover:underline"
+          >
+            <Marked text={domain} terms={terms} />
+          </button>
+          {showCategory &&
+            (category ? (
               <RouterLink
                 to={`/categories/${category.id}`}
-                className="shrink-0 transition-colors hover:text-ink"
+                className="relative z-10 max-w-[40%] shrink-0 justify-self-start truncate hover:text-ink hover:underline lg:max-w-full"
               >
-                in {category.name}
+                <Marked text={category.name} terms={terms} />
               </RouterLink>
-            )}
-          </p>
+            ) : (
+              <span className="hidden lg:block" />
+            ))}
+          <time
+            dateTime={link.createdAt}
+            title={savedAtFull(link.createdAt)}
+            className="ml-auto shrink-0 tabular-nums lg:justify-self-end"
+          >
+            {savedAt(link.createdAt, period)}
+          </time>
         </div>
 
-        <span className="hidden shrink-0 pt-1 text-xs tabular-nums text-ink-soft sm:block">
-          {formatSaved(link.createdAt)}
-        </span>
+        {open && (
+          <div className="relative z-10 -ml-11 -mr-14 mt-2 flex flex-wrap">
+            {[
+              { icon: Pencil, label: "Rename", run: () => setEditing(true) },
+              { icon: Copy, label: "Copy", run: copy },
+              { icon: Trash2, label: "Delete", run: deleteRow },
+            ].map(({ icon: Icon, label, run }) => (
+              <button
+                key={label}
+                type="button"
+                onClick={() => {
+                  setOpen(false);
+                  run();
+                }}
+                className="flex h-11 items-center gap-2 rounded-lg px-2.5 text-sm font-semibold"
+              >
+                <Icon className="size-4 text-ink-soft" aria-hidden />
+                {label}
+              </button>
+            ))}
+            <label className="relative flex h-11 items-center gap-2 rounded-lg px-2.5 text-sm font-semibold">
+              <FolderInput className="size-4 text-ink-soft" aria-hidden />
+              Move
+              <MoveSelect
+                value={link.categoryId}
+                categories={categories}
+                onChange={(to) => {
+                  setOpen(false);
+                  move(to);
+                }}
+              />
+            </label>
+          </div>
+        )}
+      </div>
 
-        <div
-          className={cn(
-            "-my-1 flex shrink-0 items-center opacity-0 transition-opacity duration-150 group-focus-within:opacity-100 group-hover:opacity-100 [@media(hover:none)]:opacity-100",
-            link.pending && "invisible"
-          )}
-        >
-          <button type="button" className={iconButton} aria-label="Rename link" title="Rename" onClick={edit}>
-            <Pencil className="size-4" />
+      {!link.pending && (
+        <>
+          <button
+            type="button"
+            aria-label="Link actions"
+            aria-expanded={open}
+            onClick={() => setOpen((o) => !o)}
+            className={cn(iconButtonClass, "relative z-10 -my-1.5 -mr-2 hidden size-11 touch:grid")}
+          >
+            <Ellipsis className="size-5" aria-hidden />
           </button>
-          <label className={cn(iconButton, "relative cursor-pointer focus-within:outline focus-within:outline-2 focus-within:outline-link")} title="Move to category">
-            <FolderInput className="size-4" aria-hidden />
-            <select
-              aria-label="Move to category"
-              value={link.categoryId ?? ""}
-              onChange={(e) => move(e.target.value)}
-              className="absolute inset-0 cursor-pointer opacity-0"
+
+          {/* Takes the place of the category and date while the row is used */}
+          <div className="absolute inset-y-1 right-2 z-10 flex items-center bg-surface pl-3 opacity-0 transition-opacity duration-100 group-focus-within:opacity-100 group-hover:opacity-100 touch:hidden">
+            <IconButton icon={Copy} label="Copy address" shortcut="c" onClick={copy} />
+            <IconButton icon={Pencil} label="Rename" shortcut="e" onClick={() => setEditing(true)} />
+            <label
+              title="Move to category (m)"
+              className={cn(iconButtonClass, "relative cursor-pointer focus-within:outline focus-within:outline-2 focus-within:outline-link")}
             >
-              <option value="">No category</option>
-              {categories.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.name}
-                </option>
-              ))}
-            </select>
-          </label>
-          <button type="button" className={cn(iconButton, "hover:text-danger")} aria-label="Delete link" title="Delete" onClick={remove}>
-            <Trash2 className="size-4" />
-          </button>
-        </div>
-      </motion.li>
-    );
-  }
-);
+              <FolderInput className="size-[1.125rem]" aria-hidden />
+              <MoveSelect ref={select} value={link.categoryId} categories={categories} onChange={move} />
+            </label>
+            <IconButton icon={Trash2} label="Delete" shortcut="Delete" onClick={deleteRow} className="hover:text-danger" />
+          </div>
+        </>
+      )}
+    </li>
+  );
+});
