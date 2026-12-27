@@ -1,44 +1,48 @@
 import { useState } from "react";
+import { hueOf, siteName } from "@/lib/site";
 import { cn } from "@/lib/utils";
+import { Picture } from "./Picture";
 
-type Props = { domain: string; className?: string };
-
-// Six hues that stay apart from the link blue, so a letter still tells sites
-// apart when they have no icon
-const HUES = ["#0b7285", "#9c2f6f", "#8a5a00", "#2b7a3e", "#b23a2e", "#5b3fc4"];
-
-const hueOf = (domain: string) => {
-  let hash = 0;
-  for (const char of domain) hash = (hash * 31 + char.codePointAt(0)!) >>> 0;
-  return HUES[hash % HUES.length];
+type Props = {
+  domain: string;
+  // Where the site's icon is; not known until a link to it is saved
+  icon?: string;
+  className?: string;
 };
 
+const imageClass = "absolute inset-[3px] size-[18px] object-contain";
+
 // A site's icon on a white tile, which keeps dark icons visible in deep
-// water. The site's first letter shows until the icon arrives, or instead.
-export const Favicon = ({ domain, className }: Props) => {
-  const [state, setState] = useState<"loading" | "loaded" | "failed">("loading");
-  const letter = domain[0] ?? "?";
+// water. Until it's in, or when the site has none, its initial floats there:
+// the older the link, the higher the water.
+export const Favicon = ({ domain, icon, className }: Props) => {
+  // The last one that came in. It stays when the icon is to come from another
+  // of the site's links, as after deleting the first, until that one is here.
+  const [loaded, setLoaded] = useState<string | null>(null);
 
   return (
     <span
       aria-hidden
       className={cn(
-        "relative grid size-6 shrink-0 place-items-center overflow-hidden rounded-[7px] bg-white text-[0.8125rem] font-extrabold uppercase text-white",
+        "condensed relative isolate grid size-6 shrink-0 place-items-center overflow-hidden rounded-[7px] text-[0.9375rem] font-extrabold uppercase leading-none text-white [color-scheme:light]",
         className
       )}
-      style={state === "loaded" ? undefined : { background: hueOf(domain) }}
+      style={{ background: loaded ? "#fff" : hueOf(domain) }}
     >
-      {state !== "loaded" && letter}
-      {domain.includes(".") && state !== "failed" && (
-        <img
-          src={`https://www.google.com/s2/favicons?domain=${encodeURIComponent(domain)}&sz=64`}
-          alt=""
-          width={18}
-          height={18}
-          loading="lazy"
-          onLoad={() => setState("loaded")}
-          onError={() => setState("failed")}
-          className={cn("absolute inset-[3px] size-[18px]", state !== "loaded" && "opacity-0")}
+      {loaded ? (
+        loaded !== icon && <img src={loaded} alt="" className={imageClass} />
+      ) : (
+        <>
+          {siteName(domain)[0] ?? "?"}
+          <span className="sea sea-small" />
+        </>
+      )}
+      {icon && (
+        <Picture
+          key={icon}
+          src={icon}
+          onLoad={() => setLoaded(icon)}
+          className={imageClass}
         />
       )}
     </span>

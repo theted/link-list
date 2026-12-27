@@ -5,6 +5,7 @@ import {
   categories as categorySchema,
   links as linkSchema,
 } from "../db/schema";
+import { withPictureKey } from "../services/pictures/key";
 import { parseId, parseName } from "./params";
 
 const router = express.Router();
@@ -40,7 +41,7 @@ router.get("/:id", async (req, res) => {
     .from(linkSchema)
     .where(and(eq(linkSchema.categoryId, id), eq(linkSchema.userId, userId)));
 
-  res.json({ category, links });
+  res.json({ category, links: links.map(withPictureKey) });
 });
 
 router.post("/", async (req, res) => {

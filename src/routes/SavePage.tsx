@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link as RouterLink } from "react-router";
 import { addLinkVariables, useAddLink, useCategories, useLinks } from "@/api";
 import { Favicon } from "@/components/Favicon";
@@ -7,6 +7,7 @@ import { Wordmark } from "@/components/Wordmark";
 import { displayUrl, domainOf, normalizeUrl } from "@/helpers";
 import { useFindSaved } from "@/hooks/useSaveLinks";
 import { readShared } from "@/lib/bookmarklet";
+import { iconsBySite } from "@/lib/icons";
 import { savedOn } from "@/lib/time";
 import { cn } from "@/lib/utils";
 
@@ -26,6 +27,8 @@ export const SavePage = () => {
   const { data: categories = [] } = useCategories();
   const addLink = useAddLink();
   const saved = useFindSaved()(address ?? "");
+  // Known when something from this site was saved before
+  const icons = useMemo(() => iconsBySite(links.data ?? []), [links.data]);
 
   useEffect(() => {
     document.title = "Save a link – link-list";
@@ -88,7 +91,7 @@ export const SavePage = () => {
       >
         <h1 className="condensed text-2xl font-extrabold leading-tight">Save this link</h1>
         <p className="mt-4 flex items-center gap-3 text-ink-soft">
-          <Favicon domain={domainOf(address)} />
+          <Favicon domain={domainOf(address)} icon={icons.get(domainOf(address))} />
           <span className="min-w-0 truncate">{displayUrl(address)}</span>
         </p>
         <label className="mt-5 block font-semibold">

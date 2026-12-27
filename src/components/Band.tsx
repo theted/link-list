@@ -1,4 +1,5 @@
 import type { Category, Link } from "@/api";
+import { domainOf } from "@/helpers";
 import { matchesDate } from "@/lib/search";
 import { dateWords, type Group } from "@/lib/time";
 import { LinkRow } from "./LinkRow";
@@ -6,6 +7,8 @@ import { Marked } from "./Marked";
 
 type Props = {
   group: Group<Link>;
+  // The icon of each site, by its domain
+  icons: Map<string, string | undefined>;
   categories: Category[];
   showCategory: boolean;
   terms: string[];
@@ -16,6 +19,7 @@ type Props = {
 // One period of the list, coloured by its age from edge to edge
 export const Band = ({
   group: { period, items },
+  icons,
   categories,
   showCategory,
   terms,
@@ -52,6 +56,7 @@ export const Band = ({
             <LinkRow
               key={link.clientKey ?? link.id}
               link={link}
+              icon={icons.get(domainOf(link.url))}
               period={period}
               categories={categories}
               showCategory={showCategory}

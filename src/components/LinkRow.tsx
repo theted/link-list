@@ -16,6 +16,7 @@ import { TitleInput } from "./TitleInput";
 
 type Props = {
   link: Link;
+  icon: string | undefined;
   period: Period;
   categories: Category[];
   showCategory: boolean;
@@ -25,7 +26,7 @@ type Props = {
 };
 
 // Memoised: typing in the search field renders the list on every key
-export const LinkRow = memo(({ link, period, categories, showCategory, terms, onSite, onDelete }: Props) => {
+export const LinkRow = memo(({ link, icon, period, categories, showCategory, terms, onSite, onDelete }: Props) => {
   const { rename, move, copy } = useLinkActions(link, categories);
   const [editing, setEditing] = useState(false);
   // Touch screens have no hover to show the actions on
@@ -79,7 +80,7 @@ export const LinkRow = memo(({ link, period, categories, showCategory, terms, on
       {link.addedAt !== undefined && Date.now() - link.addedAt < 3000 && (
         <span key={link.addedAt} aria-hidden className="glow pointer-events-none absolute inset-0 rounded-xl" />
       )}
-      <Favicon domain={domain} className="mt-px lg:mt-0" />
+      <Favicon domain={domain} icon={icon} className="mt-px lg:mt-0" />
 
       <div className="min-w-0 flex-1 lg:contents">
         <div className="min-w-0">

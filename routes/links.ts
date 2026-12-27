@@ -2,6 +2,7 @@ import express from "express";
 import { db } from "../db";
 import { and, desc, eq } from "drizzle-orm";
 import { categories as categorySchema, links as linkSchema } from "../db/schema";
+import { withPictureKey } from "../services/pictures/key";
 import { fetchTitle, tidyTitle } from "../services/title";
 import { MAX_URL_LENGTH, normalizeUrl } from "../shared/url";
 import { parseId } from "./params";
@@ -40,7 +41,7 @@ router.get("/", async (_, res) => {
     .from(linkSchema)
     .where(eq(linkSchema.userId, res.locals.user.id))
     .orderBy(desc(linkSchema.createdAt), desc(linkSchema.id));
-  res.json(links);
+  res.json(links.map(withPictureKey));
 });
 
 router.post("/", async (req, res) => {
@@ -78,7 +79,7 @@ router.post("/", async (req, res) => {
       createdAt: parseSavedAt(req.body.createdAt),
     })
     .returning();
-  res.json(link);
+  res.json(withPictureKey(link));
 });
 
 // Renames a link or moves it. An empty title means "the page's own title",
@@ -135,7 +136,7 @@ router.patch("/:id", async (req, res) => {
     return res.status(404).json({ message: "Link not found" });
   }
 
-  res.json(link);
+  res.json(withPictureKey(link));
 });
 
 router.delete("/:id", async (req, res) => {

@@ -270,6 +270,36 @@
   }
 }
 
+/* What stands for a site lies as deep in the water as its link does: this is
+   how high the water is over what's drawn */
+.depth-0 {
+  --water: 20%;
+}
+.depth-1 {
+  --water: 26%;
+}
+.depth-2 {
+  --water: 33%;
+}
+.depth-3 {
+  --water: 41%;
+}
+.depth-4 {
+  --water: 49%;
+}
+.depth-5 {
+  --water: 58%;
+}
+.depth-6 {
+  --water: 67%;
+}
+.depth-7 {
+  --water: 78%;
+}
+.depth-8 {
+  --water: 90%;
+}
+
 /* Signed out, the whole page sinks into deep water, whatever the system
    theme; index.html sets the class before first paint */
 :root.deep {
@@ -364,6 +394,28 @@
 
   .underline-visited {
     --underline: rgb(var(--visited));
+  }
+
+  /* Water with waves on it, over the lower part of what's drawn */
+  .sea {
+    --wave: 2.25rem;
+    --crest: 0.375rem;
+    position: absolute;
+    inset: auto 0 0;
+    height: var(--water, 30%);
+    background: #3f78d8;
+    mix-blend-mode: multiply;
+    mask:
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 6' preserveAspectRatio='none'%3E%3Cpath d='M0 3Q9-3 18 3T36 3V6H0z'/%3E%3C/svg%3E")
+        0 0 / var(--wave) var(--crest) repeat-x,
+      linear-gradient(#000, #000) 0 calc(var(--crest) - 0.5px) / 100% 100% no-repeat;
+  }
+
+  /* Low enough to leave a single letter readable */
+  .sea-small {
+    --wave: 0.75rem;
+    --crest: 0.125rem;
+    height: min(var(--water, 30%), 36%);
   }
 
   .display {

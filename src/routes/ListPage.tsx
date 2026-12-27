@@ -17,6 +17,7 @@ import { useListKeys } from "@/hooks/useListKeys";
 import { useNow } from "@/hooks/useNow";
 import { useTrash } from "@/hooks/useTrash";
 import { addressesIn, isClearlyAddress, wordsIn } from "@/lib/address";
+import { iconsBySite } from "@/lib/icons";
 import { indexLinks, search, termsOf } from "@/lib/search";
 import { groupByPeriod, savedOn } from "@/lib/time";
 
@@ -51,6 +52,7 @@ export const ListPage = () => {
     () => (categoryId === null ? everywhere : everywhere.filter((l) => l.categoryId === categoryId)),
     [everywhere, categoryId]
   );
+  const icons = useMemo(() => iconsBySite(links), [links]);
   const groups = useMemo(() => groupByPeriod(shown, now), [shown, now]);
   const elsewhere = everywhere.length - shown.length;
   const searching = terms.length > 0;
@@ -153,6 +155,7 @@ export const ListPage = () => {
           <Band
             key={group.period.key}
             group={group}
+            icons={icons}
             categories={categories}
             showCategory={categoryId === null}
             terms={terms}
