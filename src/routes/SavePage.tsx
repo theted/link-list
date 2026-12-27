@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { Link as RouterLink } from "react-router";
 import { addLinkVariables, useAddLink, useCategories, useLinks } from "@/api";
 import { Favicon } from "@/components/Favicon";
@@ -14,8 +14,8 @@ const fieldClass =
   "mt-1 h-12 w-full rounded-2xl bg-field px-4 text-base outline-none ring-1 ring-inset ring-rule placeholder:text-ink-soft focus:ring-2 focus:ring-link";
 
 // Where the bookmarklet and a phone's share sheet lead. Any page could open
-// this address, so nothing is saved until the button is pressed; it has the
-// focus, so that takes one key.
+// this address, so nothing is saved until the button is pressed. It doesn't
+// have the focus: a key pressed for another page shouldn't save a link here.
 export const SavePage = () => {
   const [shared] = useState(() => readShared(window.location));
   const address = normalizeUrl(shared.url);
@@ -26,11 +26,9 @@ export const SavePage = () => {
   const { data: categories = [] } = useCategories();
   const addLink = useAddLink();
   const saved = useFindSaved()(address ?? "");
-  const button = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     document.title = "Save a link – link-list";
-    button.current?.focus();
   }, []);
 
   // The bookmarklet's window has done its job. In a tab this does nothing,
@@ -126,7 +124,6 @@ export const SavePage = () => {
           </fieldset>
         )}
         <button
-          ref={button}
           type="submit"
           disabled={addLink.isPending || links.isPending}
           className="mt-7 h-12 w-full rounded-2xl bg-link text-base font-semibold text-paper outline-offset-4 hover:brightness-110 disabled:opacity-60"
