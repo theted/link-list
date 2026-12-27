@@ -44,6 +44,8 @@ export const LinkRow = memo(({ link, period, categories, showCategory, terms, on
 
   const onKeyDown = (event: React.KeyboardEvent) => {
     if (event.target !== title.current || event.ctrlKey || event.metaKey || event.altKey) return;
+    // One press, one link: the focus moves on, and a held key would follow it
+    if (event.repeat) return;
     const action = {
       e: () => setEditing(true),
       m: () => {
