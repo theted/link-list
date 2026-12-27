@@ -46,7 +46,8 @@ export const Band = ({
             </h2>
           </div>
         </header>
-        <ul className="pb-5 md:py-6">
+        {/* Isolated, so nothing in it rises above the heading that stays put */}
+        <ul className="isolate pb-5 md:py-6">
           {items.map((link) => (
             <LinkRow
               key={link.clientKey ?? link.id}
