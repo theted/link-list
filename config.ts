@@ -1,4 +1,6 @@
-export const port = 8080;
+// The container and nginx expect 8080 on every interface; both can be set for local runs
+export const port = Number(process.env.PORT) || 8080;
+export const host = process.env.HOST || "0.0.0.0";
 
 const required = (name: string) => {
   const value = process.env[name];

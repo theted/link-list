@@ -3,7 +3,7 @@ import path from "path";
 import cookieParser from "cookie-parser";
 import cors from "cors";
 import { migrate } from "drizzle-orm/node-postgres/migrator";
-import { port } from "./config";
+import { host, port } from "./config";
 import { db } from "./db";
 import authRouter from "./routes/auth";
 import linksRouter from "./routes/links";
@@ -45,4 +45,4 @@ app.get("/*", (_req, res) => {
   res.sendFile(path.join(__dirname, "dist", "index.html"));
 });
 
-app.listen(port, () => console.log(`Server running @ port ${port}`));
+app.listen(port, host, () => console.log(`Server running @ port ${port}`));
