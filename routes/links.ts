@@ -3,8 +3,9 @@ import { db } from "../db";
 import { and, desc, eq } from "drizzle-orm";
 import { categories as categorySchema, links as linkScema } from "../db/schema";
 import { asyncHandler } from "../middleware/async";
-import { fetchTitle } from "../services/title";
+import { fetchTitle, tidyTitle } from "../services/title";
 import { MAX_URL_LENGTH, normalizeUrl } from "../shared/url";
+import { parseId } from "./params";
 
 const router = express.Router();
 
@@ -15,8 +16,8 @@ const ownedCategoryId = async (category: unknown, userId: number) => {
     return undefined;
   }
 
-  const id = Number(category);
-  if (!Number.isInteger(id)) return null;
+  const id = parseId(category);
+  if (id === null) return null;
 
   const [owned] = await db
     .select({ id: categorySchema.id })
@@ -63,10 +64,8 @@ router.post(
     }
 
     // A title is passed back when a deleted link is restored
-    const title =
-      typeof req.body.title === "string" && req.body.title.trim()
-        ? req.body.title.trim().slice(0, 256)
-        : await fetchTitle(url);
+    const given = typeof req.body.title === "string" ? tidyTitle(req.body.title) : null;
+    const title = given ?? (await fetchTitle(url));
     const [link] = await db
       .insert(linkScema)
       .values({ url, title, categoryId: categoryId ?? null, userId })
@@ -80,11 +79,11 @@ router.post(
 router.patch(
   "/:id",
   asyncHandler(async (req, res) => {
-    const id = Number(req.params.id);
+    const id = parseId(req.params.id);
     const userId = res.locals.user.id;
     const changes: { title?: string | null; categoryId?: number | null } = {};
 
-    if (!Number.isInteger(id)) {
+    if (id === null) {
       return res.status(404).json({ message: "Link not found" });
     }
 
@@ -94,7 +93,7 @@ router.patch(
         return res.status(400).json({ message: "Title must be text" });
       }
 
-      const given = title?.trim().slice(0, 256);
+      const given = title && tidyTitle(title);
       if (given) {
         changes.title = given;
       } else {
@@ -138,9 +137,9 @@ router.patch(
 router.delete(
   "/:id",
   asyncHandler(async (req, res) => {
-    const id = Number(req.params.id);
+    const id = parseId(req.params.id);
 
-    if (!Number.isInteger(id)) {
+    if (id === null) {
       return res.status(404).json({ message: "Link not found" });
     }
 

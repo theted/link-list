@@ -6,15 +6,9 @@ import {
   links as linkSchema,
 } from "../db/schema";
 import { asyncHandler } from "../middleware/async";
+import { parseId, parseName } from "./params";
 
 const router = express.Router();
-
-// Returns a trimmed name, or null when it's empty or too long
-const parseName = (name: unknown) => {
-  if (typeof name !== "string") return null;
-  const trimmed = name.trim();
-  return trimmed.length > 0 && trimmed.length <= 64 ? trimmed : null;
-};
 
 router.get(
   "/",
@@ -31,10 +25,10 @@ router.get(
 router.get(
   "/:id",
   asyncHandler(async (req, res) => {
-    const id = Number(req.params.id);
+    const id = parseId(req.params.id);
     const userId = res.locals.user.id;
 
-    if (!Number.isInteger(id)) {
+    if (id === null) {
       return res.status(404).json({ message: "Category not found" });
     }
 
@@ -78,10 +72,10 @@ router.post(
 router.patch(
   "/:id",
   asyncHandler(async (req, res) => {
-    const id = Number(req.params.id);
+    const id = parseId(req.params.id);
     const name = parseName(req.body.name);
 
-    if (!Number.isInteger(id)) {
+    if (id === null) {
       return res.status(404).json({ message: "Category not found" });
     }
 
@@ -114,10 +108,10 @@ router.patch(
 router.delete(
   "/:id",
   asyncHandler(async (req, res) => {
-    const id = Number(req.params.id);
+    const id = parseId(req.params.id);
     const userId = res.locals.user.id;
 
-    if (!Number.isInteger(id)) {
+    if (id === null) {
       return res.status(404).json({ message: "Category not found" });
     }
 

@@ -24,7 +24,9 @@ export const validateToken = (
   }
 
   try {
-    const { id, email, name } = jwt.verify(token, authSecret) as SessionUser;
+    const { id, email, name } = jwt.verify(token, authSecret, {
+      algorithms: ["HS256"],
+    }) as SessionUser;
     res.locals.user = { id, email, name };
     next();
   } catch {

@@ -1,4 +1,5 @@
 import { API_URL } from "@/constants";
+import { linkKey, normalizeUrl } from "../shared/url";
 
 // JWT helpers
 export const authenticate = async (credential?: string) => {
@@ -21,7 +22,12 @@ export const validateToken = (token: string) => {
 };
 
 // The server normalizes links the same way, so duplicates match
-export { linkKey, normalizeUrl } from "../shared/url";
+export { linkKey, normalizeUrl };
+
+// Every link is saved with http or https; anything else in an old row is
+// repaired when it's only missing its scheme, and otherwise isn't a link
+export const safeHref = (url: string) =>
+  /^https?:\/\//i.test(url) ? url : (normalizeUrl(url) ?? undefined);
 
 // True when a key or paste event belongs to a text field, not the page
 export const isTyping = (target: EventTarget | null) =>

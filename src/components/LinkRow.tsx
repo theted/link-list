@@ -10,7 +10,7 @@ import {
   useDeleteLink,
   useUpdateLink,
 } from "@/api";
-import { displayUrl, domainOf, formatSaved } from "@/helpers";
+import { displayUrl, domainOf, formatSaved, safeHref } from "@/helpers";
 import { Favicon } from "@/components/Favicon";
 import { useToast } from "@/components/Toasts";
 import { cn } from "@/lib/utils";
@@ -159,7 +159,7 @@ export const LinkRow = forwardRef<HTMLLIElement, Props>(
             <AnimatePresence mode="popLayout" initial={false}>
               <motion.a
                 key={link.pending ? "pending" : "saved"}
-                href={link.url}
+                href={safeHref(link.url)}
                 target="_blank"
                 rel="noopener noreferrer"
                 initial={{ opacity: 0, filter: "blur(4px)" }}

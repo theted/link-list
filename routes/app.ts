@@ -1,0 +1,84 @@
+import fs from "node:fs";
+import path from "node:path";
+import cors from "cors";
+import express, { type NextFunction, type Request, type Response } from "express";
+import { securityHeaders } from "../middleware/headers";
+import { validateToken } from "../middleware/jwt";
+import { byAddress, byUser, rateLimit } from "../middleware/limit";
+import authRouter from "./auth";
+import categoriesRouter from "./categories";
+import linksRouter from "./links";
+
+const MINUTE = 60_000;
+
+// Reading is cheap; saving a link makes the server fetch a page
+const slowDownChanges = () => {
+  const limit = rateLimit({
+    max: 120,
+    windowMs: MINUTE,
+    key: byUser,
+    message: "That's a lot of changes at once. Wait a minute, then try again.",
+  });
+  return (req: Request, res: Response, next: NextFunction) =>
+    req.method === "GET" ? next() : limit(req, res, next);
+};
+
+// The whole server except for listening, so tests can run it on any port.
+// `dist` is the built frontend.
+export const createApp = (dist: string) => {
+  const app = express();
+  const index = path.join(dist, "index.html");
+  const html = fs.existsSync(index) ? fs.readFileSync(index, "utf8") : "";
+
+  app.disable("x-powered-by");
+  // nginx on the same machine passes the visitor's address on
+  app.set("trust proxy", ["loopback", "linklocal", "uniquelocal"]);
+
+  app.use(securityHeaders(html));
+  // The app and its API share an origin; only a local dev server doesn't
+  app.use(cors({ origin: /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/ }));
+  app.use(express.json());
+  app.use(express.static(dist));
+
+  app.use((req, _res, next) => {
+    // The path only: a query can hold a link someone is saving
+    console.log(req.method, req.path);
+    next();
+  });
+
+  const changes = slowDownChanges();
+  app.use("/api/links", validateToken, changes, linksRouter);
+  app.use("/api/categories", validateToken, changes, categoriesRouter);
+  app.use(
+    "/api/auth",
+    rateLimit({
+      max: 30,
+      windowMs: MINUTE,
+      key: byAddress,
+      message: "Too many sign-ins from here. Wait a minute, then try again.",
+    }),
+    authRouter
+  );
+  app.use("/api", (_req, res) => {
+    res.status(404).json({ message: "Not found" });
+  });
+
+  // Express only treats a handler as an error handler when it takes four arguments
+  app.use(
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars
+    (err: Error & { status?: number }, _req: Request, res: Response, _next: NextFunction) => {
+      // Body that isn't JSON, or too much of it: the sender's mistake, not ours
+      if (err.status && err.status >= 400 && err.status < 500) {
+        return res.status(err.status).json({ message: "The server couldn't read that request" });
+      }
+      console.error(err);
+      res.status(500).json({ message: "Something went wrong on the server" });
+    }
+  );
+
+  app.get("/*", (_req, res) => {
+    res.sendFile(index);
+  });
+
+  return app;
+};
