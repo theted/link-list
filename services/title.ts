@@ -16,6 +16,11 @@ const USER_AGENT = "Mozilla/5.0 (compatible; link-list/1.0)";
 
 // links.title is varchar(256)
 const MAX_TITLE = 256;
+// How much of a title is looked at, before entities and blanks are tidied away
+const MAX_RAW_TITLE = 4096;
+// Tags longer than this, and titles past this many, aren't read
+const MAX_TAG = 8192;
+const MAX_TITLES = 50;
 // YouTube channel pages put the <title> about 870 KB in
 const MAX_PAGE_BYTES = 2_000_000;
 // Everything fetchTitle does, redirects included, must be over by then
@@ -56,8 +61,25 @@ export const decodeEntities = (text: string) =>
     return entities[code.toLowerCase()] ?? match;
   });
 
-const clean = (text: string | null | undefined) =>
-  text ? decodeEntities(text).replace(/\s+/g, " ").trim() || null : null;
+// Control characters (Postgres refuses NUL), halves of a surrogate pair, and
+// the marks that reorder the text around them
+const UNPRINTABLE = /[\p{Cc}\p{Cs}\u202a-\u202e\u2066-\u2069]/gu;
+
+// A title as it's stored: one line, printable, and at most MAX_TITLE long
+export const tidyTitle = (text: string) => {
+  const line = text
+    .slice(0, MAX_RAW_TITLE)
+    .replace(/\s+/g, " ")
+    .replace(UNPRINTABLE, "")
+    .trim();
+  return [...line].slice(0, MAX_TITLE).join("").trim() || null;
+};
+
+// The same for text from a page, where characters can be written as entities
+export const cleanTitle = (text: unknown) =>
+  typeof text === "string"
+    ? tidyTitle(decodeEntities(text.trimStart().slice(0, MAX_RAW_TITLE)))
+    : null;
 
 // Bot checks, consent screens and error pages often answer 200, so their
 // titles are caught by name
@@ -98,29 +120,64 @@ export const isUseful = (
 ): title is string =>
   !!title && !BLOCKED.some((re) => re.test(title)) && !isSiteName(title, url, siteName);
 
-const metaContent = (html: string, names: string[]) => {
-  for (const [tag] of html.matchAll(/<meta\b[^>]*>/gi)) {
-    const attrs = new Map<string, string>();
-    for (const m of tag.matchAll(
-      /([\w:-]+)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))/g
-    )) {
-      attrs.set(m[1].toLowerCase(), m[2] ?? m[3] ?? m[4]);
-    }
-    const name = (attrs.get("property") ?? attrs.get("name"))?.toLowerCase();
-    if (name && names.includes(name) && attrs.get("content")) {
-      return attrs.get("content")!;
+// Attribute values are optional
+const ATTRIBUTE = /([\w:-]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+)))?/g;
+
+const attributes = (tag: string) => {
+  const attrs = new Map<string, string>();
+  for (const m of tag.matchAll(ATTRIBUTE)) {
+    const value = m[2] ?? m[3] ?? m[4];
+    if (value !== undefined) attrs.set(m[1].toLowerCase(), value);
+  }
+  return attrs;
+};
+
+// Collects what a title can be made of
+const scan = (html: string) => {
+  const found = {
+    titles: [] as { at: number; text: string | null }[],
+    ogTitle: null as string | null,
+    siteName: null as string | null,
+    bodyAt: -1,
+  };
+  const tags = /<(title|meta|body)(?=[\s/>])/gi;
+  const titleEnd = /<\/title/gi;
+  let wantTitles = true;
+
+  for (let m = tags.exec(html); m; m = tags.exec(html)) {
+    const end = html.indexOf(">", tags.lastIndex);
+    if (end < 0) break;
+    const tag = end - m.index <= MAX_TAG ? html.slice(tags.lastIndex, end) : "";
+    tags.lastIndex = end + 1;
+    const kind = m[1].toLowerCase();
+
+    if (kind === "body") {
+      if (found.bodyAt < 0) found.bodyAt = m.index;
+    } else if (kind === "meta") {
+      const attrs = attributes(tag);
+      const name = (attrs.get("property") ?? attrs.get("name"))?.toLowerCase();
+      const content = attrs.get("content");
+      if (!name || !content) continue;
+      if (name === "og:site_name") found.siteName ??= content;
+      if (name === "og:title" || name === "twitter:title") found.ogTitle ??= content;
+    } else if (wantTitles) {
+      titleEnd.lastIndex = end;
+      const close = titleEnd.exec(html)?.index;
+      if (close !== undefined) {
+        found.titles.push({ at: m.index, text: cleanTitle(html.slice(end + 1, close)) });
+        tags.lastIndex = close;
+      }
+      // Without a closing tag here there's none further on either
+      wantTitles = close !== undefined && found.titles.length < MAX_TITLES;
     }
   }
-  return null;
+  return found;
 };
 
 // Picks the best title from a page's HTML
 export const titleFromHtml = (html: string, url: URL) => {
-  const bodyAt = html.search(/<body[\s>]/i);
-  const titles = [...html.matchAll(/<title\b[^>]*>([\s\S]*?)<\/title>/gi)].map(
-    (m) => ({ at: m.index ?? 0, text: clean(m[1]) })
-  );
-  const siteName = clean(metaContent(html, ["og:site_name"]));
+  const { titles, bodyAt, ...meta } = scan(html);
+  const siteName = cleanTitle(meta.siteName);
   const useful = (text: string | null) => isUseful(text, url, siteName);
 
   // Pages that rewrite their title can carry several in <head>, the real
@@ -132,7 +189,7 @@ export const titleFromHtml = (html: string, url: URL) => {
     titles.map((t) => t.text).find(useful) ??
     null;
 
-  const ogTitle = clean(metaContent(html, ["og:title", "twitter:title"]));
+  const ogTitle = cleanTitle(meta.ogTitle);
   const og = useful(ogTitle) ? ogTitle : null;
 
   if (!title || !og) return title ?? og;
@@ -186,6 +243,8 @@ const getJson = async (url: string, signal: AbortSignal) => {
   try {
     const res = await fetch(url, {
       signal,
+      // These answer directly; a redirect would lead somewhere unvetted
+      redirect: "error",
       headers: { "User-Agent": USER_AGENT, Accept: "application/json" },
     });
     if (res.ok) return await res.json();
@@ -230,7 +289,7 @@ const titleFromApi = async (url: URL, signal: AbortSignal) => {
   if (!api) return null;
   const data = await getJson(api, signal);
   // oEmbed answers { title }, the Stack Exchange API { items: [{ title }] }
-  const title = clean(data?.title ?? data?.items?.[0]?.title);
+  const title = cleanTitle(data?.title ?? data?.items?.[0]?.title);
   return isUseful(title, url) ? title : null;
 };
 
@@ -245,6 +304,7 @@ const PRIVATE_V4: [string, number][] = [
   ["172.16.0.0", 12],
   ["192.0.0.0", 24],
   ["192.0.2.0", 24],
+  ["192.88.99.0", 24],
   ["192.168.0.0", 16],
   ["198.18.0.0", 15],
   ["198.51.100.0", 24],
@@ -310,16 +370,17 @@ export const isPrivateAddress = (ip: string): boolean => {
   if (b[0] === 0 && b[1] === 0x64 && b[2] === 0xff && b[3] === 0x9b && zeros(4, 12)) {
     return embedded(12);
   }
+  // Of the rest only 2000::/3 is handed out for public use, which leaves out
+  // unique local, link-local, multicast and the discard and NAT64 ranges
+  if (b[0] >> 5 !== 1) return true;
   // 2002::/16, 6to4
   if (b[0] === 0x20 && b[1] === 0x02) return embedded(2);
-  // 2001::/32 Teredo, 2001:db8::/32 documentation
-  if (b[0] === 0x20 && b[1] === 0x01 && ((b[2] === 0 && b[3] === 0) || (b[2] === 0x0d && b[3] === 0xb8))) {
-    return true;
+  // 2001::/23 (Teredo, ORCHID and other special uses), 2001:db8::/32 documentation
+  if (b[0] === 0x20 && b[1] === 0x01) {
+    return b[2] < 2 || (b[2] === 0x0d && b[3] === 0xb8);
   }
-  // fc00::/7 unique local, fe80::/10 link-local, fec0::/10 site-local, ff00::/8 multicast
-  if ((b[0] & 0xfe) === 0xfc) return true;
-  if (b[0] === 0xfe && b[1] >= 0x80) return true;
-  return b[0] === 0xff;
+  // 3fff::/20, documentation
+  return b[0] === 0x3f && b[1] === 0xff && b[2] < 0x10;
 };
 
 type Answer = { address: string; family: number };
@@ -517,5 +578,5 @@ export const fetchTitle = async (link: string) => {
     (await titleFromApi(url, signal)) ??
     (await titleFromPage(url, signal)) ??
     titleFromSlug(url);
-  return title?.slice(0, MAX_TITLE) ?? null;
+  return title && tidyTitle(title);
 };
