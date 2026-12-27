@@ -1,4 +1,5 @@
 import { memo, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { Link as RouterLink } from "react-router";
 import { Copy, Ellipsis, FolderInput, Pencil, Trash2 } from "lucide-react";
 import type { Category, Link } from "@/api";
@@ -82,10 +83,10 @@ export const LinkRow = memo(({ link, period, categories, showCategory, terms, on
           {editing ? (
             <TitleInput
               title={link.title}
-              onDone={(next) => {
-                setEditing(false);
+              onDone={(next, byKey) => {
+                flushSync(() => setEditing(false));
                 if (next !== null) rename(next);
-                requestAnimationFrame(() => title.current?.focus());
+                if (byKey) title.current?.focus();
               }}
             />
           ) : (
