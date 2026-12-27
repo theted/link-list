@@ -70,6 +70,9 @@ export const useAddLink = () => {
     mutationFn: ({ url, category, title }: NewLink & { key: number }) =>
       send<Link>("POST", "links", { url, category, title }),
     onMutate: async ({ url, category, title, key }) => {
+      // Until the list has loaded there's nothing to add a row to, and
+      // starting one here would pass for the whole list
+      if (!queryClient.getQueryData(LINKS)) return;
       await queryClient.cancelQueries({ queryKey: LINKS });
       queryClient.setQueryData<Link[]>(LINKS, (old = []) => [
         {
@@ -86,15 +89,21 @@ export const useAddLink = () => {
       ]);
     },
     onSuccess: (link, { key }) => {
-      queryClient.setQueryData<Link[]>(LINKS, (old = []) =>
-        old.map((l) =>
+      const rows = queryClient.getQueryData<Link[]>(LINKS);
+      if (!rows?.some((l) => l.clientKey === key)) {
+        // Saved before the list was in; a load under way may have missed it
+        return queryClient.invalidateQueries({ queryKey: LINKS });
+      }
+      queryClient.setQueryData<Link[]>(
+        LINKS,
+        rows.map((l) =>
           l.clientKey === key ? { ...link, clientKey: key, addedAt: l.addedAt } : l
         )
       );
     },
     onError: (_err, { key }) => {
-      queryClient.setQueryData<Link[]>(LINKS, (old = []) =>
-        old.filter((l) => l.clientKey !== key)
+      queryClient.setQueryData<Link[]>(LINKS, (old) =>
+        old?.filter((l) => l.clientKey !== key)
       );
     },
   });
