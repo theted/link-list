@@ -1,7 +1,9 @@
 import fs from "node:fs";
 import path from "node:path";
 import cors from "cors";
+import { sql } from "drizzle-orm";
 import express, { type NextFunction, type Request, type Response } from "express";
+import { db } from "../db";
 import { securityHeaders } from "../middleware/headers";
 import { validateToken } from "../middleware/jwt";
 import { byAddress, byUser, rateLimit } from "../middleware/limit";
@@ -44,6 +46,17 @@ export const createApp = (dist: string) => {
     next();
   });
   app.use(express.static(dist));
+
+  // For vitals, once a minute (so above the request log): the server runs and reaches its database
+  app.get("/api/health", async (_req, res) => {
+    try {
+      await db.execute(sql`select 1`);
+      res.json({ ok: true });
+    } catch (err) {
+      console.error("Health check:", err);
+      res.status(503).json({ ok: false });
+    }
+  });
 
   app.use((req, _res, next) => {
     // The path only: a query can hold a link someone is saving
