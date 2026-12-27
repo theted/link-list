@@ -8,6 +8,7 @@ const __dirname = path.dirname(new URL(import.meta.url).pathname);
 
 await migrate(db, { migrationsFolder: path.join(__dirname, "db", "migrations") });
 
-createApp(path.join(__dirname, "dist")).listen(port, host, () =>
-  console.log(`Server running @ port ${port}`)
-);
+createApp(path.join(__dirname, "dist")).listen(port, host, (error) => {
+  if (error) throw error;
+  console.log(`Server running @ port ${port}`);
+});

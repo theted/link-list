@@ -6,7 +6,7 @@
   "scripts": {
     "start": "bun run --watch server.ts",
     "dev": "vite",
-    "build": "tsc && vite build",
+    "build": "tsc && tsc -p tsconfig.node.json && vite build",
     "lint": "eslint . --ext ts,tsx --report-unused-disable-directives --max-warnings 0",
     "test": "vitest run",
     "preview": "vite preview",
@@ -20,7 +20,7 @@
     "clsx": "^2.1.1",
     "cors": "^2.8.6",
     "drizzle-orm": "^0.45.1",
-    "express": "^4.22.1",
+    "express": "^5.3.0",
     "google-auth-library": "^9.15.1",
     "jsonwebtoken": "^9.0.3",
     "lucide-react": "^1.96.0",
@@ -33,6 +33,9 @@
   },
   "devDependencies": {
     "@tailwindcss/vite": "^4.3.5",
+    "@types/cors": "^2.8.19",
+    "@types/express": "^5.0.6",
+    "@types/jsonwebtoken": "^9.0.10",
     "@types/node": "^24.19.5",
     "@types/pg": "^8.23.1",
     "@types/react": "^19.3.4",

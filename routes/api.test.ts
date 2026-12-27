@@ -4,10 +4,16 @@
 //   TEST_DATABASE_URL=postgresql://postgres:test@127.0.0.1:5433/postgres npm test
 import type { Server } from "node:http";
 import type { AddressInfo } from "node:net";
+import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 const url = process.env.TEST_DATABASE_URL;
+
+// Whatever came back; each test looks at the part it's about
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type Data = any;
 
 describe.skipIf(!url)("the API", () => {
   let server: Server;
@@ -24,7 +30,7 @@ describe.skipIf(!url)("the API", () => {
       },
       body: body === undefined ? undefined : typeof body === "string" ? body : JSON.stringify(body),
     });
-    return { status: res.status, headers: res.headers, data: await res.json() };
+    return { status: res.status, headers: res.headers, data: (await res.json()) as Data };
   };
 
   beforeAll(async () => {
@@ -43,7 +49,10 @@ describe.skipIf(!url)("the API", () => {
       const [user] = await db.insert(users).values({ email, name: who }).returning();
       tokens[who] = signToken({ id: user.id, email, name: who });
     }
-    server = createApp("/nonexistent").listen(0, "127.0.0.1");
+    const dist = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "link-list-")), ".hidden", "dist");
+    fs.mkdirSync(dist, { recursive: true });
+    fs.writeFileSync(path.join(dist, "index.html"), "<!doctype html><title>the app</title>");
+    server = createApp(dist).listen(0, "127.0.0.1");
     await new Promise((r) => server.once("listening", r));
     base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
     close = async () => {
@@ -56,6 +65,20 @@ describe.skipIf(!url)("the API", () => {
   // Giving a title keeps the server from fetching the page
   const save = (who: "ann" | "bo", more: object = {}) =>
     call(who, "POST", "links", { url: "https://example.com/a", title: "A", ...more });
+
+  it("answers every page's address with the app, but not the API's", async () => {
+    for (const at of ["/", "/categories/3", "/save", "/nowhere/at/all"]) {
+      const res = await fetch(base + at);
+      expect([at, res.status, (await res.text()).includes("the app")]).toEqual([at, 200, true]);
+    }
+    expect((await call("ann", "GET", "nowhere")).status).toBe(404);
+  });
+
+  it("answers a request without a body", async () => {
+    for (const [method, at] of [["POST", "links"], ["POST", "categories"], ["PATCH", "links/1"]]) {
+      expect([method, at, (await call("ann", method, at)).status]).toEqual([method, at, 400]);
+    }
+  });
 
   it("asks for a session", async () => {
     expect((await call(null, "GET", "links")).status).toBe(401);

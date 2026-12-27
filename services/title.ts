@@ -239,7 +239,10 @@ export const titleFromSlug = (url: URL) => {
   return null;
 };
 
-const getJson = async (url: string, signal: AbortSignal) => {
+// oEmbed answers { title }, the Stack Exchange API { items: [{ title }] }
+type ApiAnswer = { title?: unknown; items?: { title?: unknown }[] };
+
+const getJson = async (url: string, signal: AbortSignal): Promise<ApiAnswer | null> => {
   try {
     const res = await fetch(url, {
       signal,
@@ -247,7 +250,7 @@ const getJson = async (url: string, signal: AbortSignal) => {
       redirect: "error",
       headers: { "User-Agent": USER_AGENT, Accept: "application/json" },
     });
-    if (res.ok) return await res.json();
+    if (res.ok) return (await res.json()) as ApiAnswer;
     res.body?.cancel().catch(() => {});
     return null;
   } catch {
@@ -288,7 +291,6 @@ const titleFromApi = async (url: URL, signal: AbortSignal) => {
   const api = apiUrlFor(url);
   if (!api) return null;
   const data = await getJson(api, signal);
-  // oEmbed answers { title }, the Stack Exchange API { items: [{ title }] }
   const title = cleanTitle(data?.title ?? data?.items?.[0]?.title);
   return isUseful(title, url) ? title : null;
 };
@@ -555,7 +557,7 @@ const titleFromPage = async (url: URL, signal: AbortSignal) => {
       res.body.destroy();
     }
 
-    let decoder: TextDecoder;
+    let decoder: InstanceType<typeof TextDecoder>;
     try {
       decoder = new TextDecoder(charsetOf(type, text.slice(0, 4096)));
     } catch {

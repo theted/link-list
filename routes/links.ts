@@ -1,8 +1,7 @@
 import express from "express";
 import { db } from "../db";
 import { and, desc, eq } from "drizzle-orm";
-import { categories as categorySchema, links as linkScema } from "../db/schema";
-import { asyncHandler } from "../middleware/async";
+import { categories as categorySchema, links as linkSchema } from "../db/schema";
 import { fetchTitle, tidyTitle } from "../services/title";
 import { MAX_URL_LENGTH, normalizeUrl } from "../shared/url";
 import { parseId } from "./params";
@@ -35,139 +34,127 @@ const parseSavedAt = (value: unknown) => {
   return time > 0 && time <= Date.now() ? date! : undefined;
 };
 
-router.get(
-  "/",
-  asyncHandler(async (_, res) => {
-    const links = await db
-      .select()
-      .from(linkScema)
-      .where(eq(linkScema.userId, res.locals.user.id))
-      .orderBy(desc(linkScema.createdAt), desc(linkScema.id));
-    res.json(links);
-  })
-);
+router.get("/", async (_, res) => {
+  const links = await db
+    .select()
+    .from(linkSchema)
+    .where(eq(linkSchema.userId, res.locals.user.id))
+    .orderBy(desc(linkSchema.createdAt), desc(linkSchema.id));
+  res.json(links);
+});
 
-router.post(
-  "/",
-  asyncHandler(async (req, res) => {
-    const userId = res.locals.user.id;
-    const url = normalizeUrl(req.body.url);
+router.post("/", async (req, res) => {
+  const userId = res.locals.user.id;
+  const url = normalizeUrl(req.body.url);
 
-    if (!url) {
-      return res
-        .status(400)
-        .json({ message: "That doesn't look like a web address" });
-    }
+  if (!url) {
+    return res
+      .status(400)
+      .json({ message: "That doesn't look like a web address" });
+  }
 
-    if (url.length > MAX_URL_LENGTH) {
-      return res.status(400).json({
-        message: `Links can be at most ${MAX_URL_LENGTH} characters long`,
-      });
-    }
+  if (url.length > MAX_URL_LENGTH) {
+    return res.status(400).json({
+      message: `Links can be at most ${MAX_URL_LENGTH} characters long`,
+    });
+  }
 
-    const categoryId = await ownedCategoryId(req.body.category, userId);
+  const categoryId = await ownedCategoryId(req.body.category, userId);
 
-    if (categoryId === null) {
-      return res.status(404).json({ message: "Category not found" });
-    }
+  if (categoryId === null) {
+    return res.status(404).json({ message: "Category not found" });
+  }
 
-    // A title is passed back when a deleted link is restored
-    const given = typeof req.body.title === "string" ? tidyTitle(req.body.title) : null;
-    const title = given ?? (await fetchTitle(url));
-    const [link] = await db
-      .insert(linkScema)
-      .values({
-        url,
-        title,
-        categoryId: categoryId ?? null,
-        userId,
-        createdAt: parseSavedAt(req.body.createdAt),
-      })
-      .returning();
-    res.json(link);
-  })
-);
+  // A title is passed back when a deleted link is restored
+  const given = typeof req.body.title === "string" ? tidyTitle(req.body.title) : null;
+  const title = given ?? (await fetchTitle(url));
+  const [link] = await db
+    .insert(linkSchema)
+    .values({
+      url,
+      title,
+      categoryId: categoryId ?? null,
+      userId,
+      createdAt: parseSavedAt(req.body.createdAt),
+    })
+    .returning();
+  res.json(link);
+});
 
 // Renames a link or moves it. An empty title means "the page's own title",
 // fetched again, which also mends links saved while a site was down.
-router.patch(
-  "/:id",
-  asyncHandler(async (req, res) => {
-    const id = parseId(req.params.id);
-    const userId = res.locals.user.id;
-    const changes: { title?: string | null; categoryId?: number | null } = {};
+router.patch("/:id", async (req, res) => {
+  const id = parseId(req.params.id);
+  const userId = res.locals.user.id;
+  const changes: { title?: string | null; categoryId?: number | null } = {};
 
-    if (id === null) {
-      return res.status(404).json({ message: "Link not found" });
+  if (id === null) {
+    return res.status(404).json({ message: "Link not found" });
+  }
+
+  if ("title" in req.body) {
+    const { title } = req.body;
+    if (title !== null && typeof title !== "string") {
+      return res.status(400).json({ message: "Title must be text" });
     }
 
-    if ("title" in req.body) {
-      const { title } = req.body;
-      if (title !== null && typeof title !== "string") {
-        return res.status(400).json({ message: "Title must be text" });
+    const given = title && tidyTitle(title);
+    if (given) {
+      changes.title = given;
+    } else {
+      const [link] = await db
+        .select({ url: linkSchema.url })
+        .from(linkSchema)
+        .where(and(eq(linkSchema.id, id), eq(linkSchema.userId, userId)));
+      if (!link?.url) {
+        return res.status(404).json({ message: "Link not found" });
       }
-
-      const given = title && tidyTitle(title);
-      if (given) {
-        changes.title = given;
-      } else {
-        const [link] = await db
-          .select({ url: linkScema.url })
-          .from(linkScema)
-          .where(and(eq(linkScema.id, id), eq(linkScema.userId, userId)));
-        if (!link?.url) {
-          return res.status(404).json({ message: "Link not found" });
-        }
-        changes.title = await fetchTitle(link.url);
-      }
+      changes.title = await fetchTitle(link.url);
     }
+  }
 
-    if ("category" in req.body) {
-      const categoryId = await ownedCategoryId(req.body.category, userId);
-      if (categoryId === null) {
-        return res.status(404).json({ message: "Category not found" });
-      }
-      changes.categoryId = categoryId ?? null;
+  if ("category" in req.body) {
+    const categoryId = await ownedCategoryId(req.body.category, userId);
+    if (categoryId === null) {
+      return res.status(404).json({ message: "Category not found" });
     }
+    changes.categoryId = categoryId ?? null;
+  }
 
-    if (Object.keys(changes).length === 0) {
-      return res.status(400).json({ message: "Nothing to change" });
-    }
+  if (Object.keys(changes).length === 0) {
+    return res.status(400).json({ message: "Nothing to change" });
+  }
 
-    const [link] = await db
-      .update(linkScema)
-      .set(changes)
-      .where(and(eq(linkScema.id, id), eq(linkScema.userId, userId)))
-      .returning();
+  const [link] = await db
+    .update(linkSchema)
+    .set(changes)
+    .where(and(eq(linkSchema.id, id), eq(linkSchema.userId, userId)))
+    .returning();
 
-    if (!link) {
-      return res.status(404).json({ message: "Link not found" });
-    }
+  if (!link) {
+    return res.status(404).json({ message: "Link not found" });
+  }
 
-    res.json(link);
-  })
-);
+  res.json(link);
+});
 
-router.delete(
-  "/:id",
-  asyncHandler(async (req, res) => {
-    const id = parseId(req.params.id);
+router.delete("/:id", async (req, res) => {
+  const id = parseId(req.params.id);
 
-    if (id === null) {
-      return res.status(404).json({ message: "Link not found" });
-    }
+  if (id === null) {
+    return res.status(404).json({ message: "Link not found" });
+  }
 
-    const [link] = await db
-      .delete(linkScema)
-      .where(and(eq(linkScema.id, id), eq(linkScema.userId, res.locals.user.id)))
-      .returning();
+  const [link] = await db
+    .delete(linkSchema)
+    .where(and(eq(linkSchema.id, id), eq(linkSchema.userId, res.locals.user.id)))
+    .returning();
 
-    if (!link) {
-      return res.status(404).json({ message: "Link not found" });
-    }
+  if (!link) {
+    return res.status(404).json({ message: "Link not found" });
+  }
 
-    res.json(link);
-  })
-);
+  res.json(link);
+});
 
 export default router;

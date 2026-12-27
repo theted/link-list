@@ -38,6 +38,11 @@ export const createApp = (dist: string) => {
   // The app and its API share an origin; only a local dev server doesn't
   app.use(cors({ origin: /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/ }));
   app.use(express.json());
+  // No body at all reads the same as an empty one
+  app.use((req, _res, next) => {
+    req.body ??= {};
+    next();
+  });
   app.use(express.static(dist));
 
   app.use((req, _res, next) => {
@@ -76,8 +81,9 @@ export const createApp = (dist: string) => {
     }
   );
 
-  app.get("/*", (_req, res) => {
-    res.sendFile(index);
+  app.get("/{*path}", (_req, res) => {
+    // From a root, or a dot in a folder above it counts as a hidden file
+    res.sendFile("index.html", { root: dist });
   });
 
   return app;
