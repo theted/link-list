@@ -11,13 +11,13 @@ import {
   useUpdateLink,
 } from "@/api";
 import { useToast } from "@/components/Toasts";
-import { linkKey } from "@/helpers";
+import { linkKey, plural } from "@/helpers";
+import { attempt } from "@/lib/attempt";
 import { savedOn } from "@/lib/time";
 import { scrollBehavior } from "@/lib/utils";
 
 // More than this in one paste is likelier a slip than a wish
 const MAX_AT_ONCE = 50;
-const AT_A_TIME = 4;
 
 export type Notice = {
   message: string;
@@ -25,8 +25,6 @@ export type Notice = {
   move?: Link;
   failed?: boolean;
 };
-
-const plural = (n: number) => (n === 1 ? "1 link" : `${n} links`);
 
 export const useFindSaved = () => {
   const { data: links = [] } = useLinks();
@@ -53,7 +51,17 @@ export const useSaveLinks = (category: Category | null, putBack: (text: string) 
 
   const into = category ? ` to ${category.name}` : "";
 
-  // Returns false when nothing was saved because it was all there already
+  // What the server refuses to delete stays in the list
+  const unsave = async (links: Link[]) => {
+    const failed = await attempt(links, deleteLink.mutateAsync);
+    if (failed.length === 0) return;
+    toast({
+      lasting: true,
+      message: `${plural(failed.length)} couldn't be removed again: ${failed[0].error.message}`,
+      action: { label: "Try again", run: () => unsave(failed.map((f) => f.item)) },
+    });
+  };
+
   const save = async (addresses: string[]) => {
     setNotice(null);
 
@@ -80,17 +88,10 @@ export const useSaveLinks = (category: Category | null, putBack: (text: string) 
     window.scrollTo({ top: 0, behavior: scrollBehavior() });
 
     const saved: Link[] = [];
-    const failed: { address: string; error: Error }[] = [];
-    for (let i = 0; i < fresh.length; i += AT_A_TIME) {
-      await Promise.all(
-        fresh.slice(i, i + AT_A_TIME).map((url) =>
-          addLink
-            .mutateAsync(addLinkVariables({ url, category: category?.id ?? null }))
-            .then((link) => saved.push(link))
-            .catch((error: Error) => failed.push({ address: url, error }))
-        )
-      );
-    }
+    const failed = await attempt(fresh, async (url) => {
+      const link = addLinkVariables({ url, category: category?.id ?? null });
+      saved.push(await addLink.mutateAsync(link));
+    });
 
     if (failed.length > 0) {
       setNotice({
@@ -100,7 +101,7 @@ export const useSaveLinks = (category: Category | null, putBack: (text: string) 
             : `${plural(failed.length)} couldn't be saved: ${failed[0].error.message}`,
         failed: true,
       });
-      putBack(failed.map((f) => f.address).join(" "));
+      putBack(failed.map((f) => f.item).join(" "));
     }
 
     if (saved.length > 0 || known > 0) {
@@ -109,7 +110,7 @@ export const useSaveLinks = (category: Category | null, putBack: (text: string) 
         message: `${saved.length > 0 ? `Saved ${plural(saved.length)}${into}` : ""}${already}`,
         action:
           saved.length > 0
-            ? { label: "Undo", run: () => saved.forEach((link) => deleteLink.mutate(link)) }
+            ? { label: "Undo", run: () => unsave(saved) }
             : undefined,
       });
     }
