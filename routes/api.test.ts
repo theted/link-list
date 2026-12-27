@@ -74,6 +74,10 @@ describe.skipIf(!url)("the API", () => {
     expect((await call("ann", "GET", "nowhere")).status).toBe(404);
   });
 
+  it("reports its health to anyone", async () => {
+    expect(await call(null, "GET", "health")).toMatchObject({ status: 200, data: { ok: true } });
+  });
+
   it("answers a request without a body", async () => {
     for (const [method, at] of [["POST", "links"], ["POST", "categories"], ["PATCH", "links/1"]]) {
       expect([method, at, (await call("ann", method, at)).status]).toEqual([method, at, 400]);
