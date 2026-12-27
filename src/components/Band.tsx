@@ -26,7 +26,7 @@ export const Band = ({ group: { period, items }, categories, showCategory, terms
       className={`depth-${period.depth} band scroll-mt-[calc(var(--bar)+var(--strip))] bg-paper text-ink`}
     >
       <div className="page md:grid md:grid-cols-[var(--margin)_minmax(0,1fr)] md:gap-x-8">
-        <header className="sticky top-[calc(var(--bar)+var(--strip))] z-10 -mx-4 flex items-baseline gap-3 self-start bg-paper px-4 pb-1 pt-5 after:absolute after:inset-x-0 after:top-full after:h-2.5 after:bg-gradient-to-b after:from-paper md:static md:after:hidden md:mx-0 md:block md:px-0 md:py-8">
+        <header className="sticky top-[calc(var(--bar)+var(--strip))] z-10 -mx-4 flex items-baseline gap-3 self-start bg-paper px-4 pb-1 pt-5 after:absolute after:inset-x-0 after:top-full after:h-2.5 after:bg-linear-to-b after:from-paper md:static md:after:hidden md:mx-0 md:block md:px-0 md:py-8">
           <div className="md:sticky md:top-[calc(var(--bar)+var(--strip)+2rem)]">
             <h2 id={heading} className="condensed whitespace-nowrap text-lg font-extrabold leading-none tracking-[-0.025em] md:text-2xl">
               <Marked text={period.label} terms={period.key.includes("-") ? dateTerms : []} />

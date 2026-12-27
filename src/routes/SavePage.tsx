@@ -71,7 +71,7 @@ export const SavePage = () => {
       return (
         <div role="status">
           <h1 className="condensed text-2xl font-extrabold leading-tight">{done ? "Saved" : "Already saved"}</h1>
-          <p className="mt-3 text-base text-ink-soft [overflow-wrap:anywhere]">
+          <p className="mt-3 text-base text-ink-soft wrap-anywhere">
             {saved?.title ?? displayUrl(address)}
             {!done && saved && `, ${home ? `in ${home.name}, ` : ""}since ${savedOn(saved.createdAt)}`}
           </p>

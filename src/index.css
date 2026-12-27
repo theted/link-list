@@ -1,8 +1,40 @@
 @import "@fontsource-variable/bricolage-grotesque/standard.css";
 
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
+@import "tailwindcss";
+
+/* Touch screens have no hover to show things on */
+@custom-variant touch (@media (hover: none));
+
+/* The values are below: they change with the depth and at night */
+@theme inline {
+  --color-paper: rgb(var(--paper));
+  --color-surface: rgb(var(--surface));
+  --color-field: rgb(var(--field));
+  --color-ink: rgb(var(--ink));
+  --color-ink-soft: rgb(var(--ink-soft));
+  --color-rule: rgb(var(--rule));
+  --color-link: rgb(var(--link));
+  --color-visited: rgb(var(--visited));
+  --color-danger: rgb(var(--danger));
+}
+
+@theme {
+  --font-sans: "Bricolage Grotesque Variable", system-ui, sans-serif;
+
+  /* Major-third scale on a 15px UI base */
+  --text-xs: 0.8125rem;
+  --text-xs--line-height: 1.25rem;
+  --text-sm: 0.9375rem;
+  --text-sm--line-height: 1.4rem;
+  --text-base: 1.0625rem;
+  --text-base--line-height: 1.55rem;
+  --text-lg: 1.3125rem;
+  --text-lg--line-height: 1.75rem;
+  --text-xl: 1.6875rem;
+  --text-xl--line-height: 2rem;
+  --text-2xl: 2.25rem;
+  --text-2xl--line-height: 2.5rem;
+}
 
 /* Hyperlink blue and visited violet on water. The page above the list is the
    air; the list below it is the water, and gets deeper as links get older. */
@@ -266,6 +298,10 @@
     @apply bg-paper text-sm text-ink antialiased;
     font-optical-sizing: auto;
     font-variation-settings: "wdth" 100;
+  }
+
+  button:not(:disabled) {
+    cursor: pointer;
   }
 
   ::selection {

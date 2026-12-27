@@ -97,7 +97,7 @@ export const LinkRow = memo(({ link, period, categories, showCategory, terms, on
               rel="noopener noreferrer"
               className={cn(
                 // The whole row opens the link; what else is in it lies above
-                "line-clamp-2 text-base leading-snug underline-offset-4 [overflow-wrap:anywhere] after:absolute after:inset-0 after:rounded-xl focus-visible:outline-none focus-visible:after:outline focus-visible:after:outline-2 focus-visible:after:outline-link group-hover:underline group-hover:decoration-2",
+                "line-clamp-2 text-base leading-snug underline-offset-4 wrap-anywhere after:absolute after:inset-0 after:rounded-xl focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:outline-link group-hover:underline group-hover:decoration-2",
                 link.pending
                   ? "animate-pulse text-ink-soft"
                   : "font-semibold text-link visited:text-visited"
@@ -191,9 +191,9 @@ export const LinkRow = memo(({ link, period, categories, showCategory, terms, on
             <IconButton icon={Pencil} label="Rename" shortcut="e" onClick={() => setEditing(true)} />
             <label
               title="Move to category (m)"
-              className={cn(iconButtonClass, "relative cursor-pointer focus-within:outline focus-within:outline-2 focus-within:outline-link")}
+              className={cn(iconButtonClass, "relative cursor-pointer focus-within:outline-2 focus-within:outline-link")}
             >
-              <FolderInput className="size-[1.125rem]" aria-hidden />
+              <FolderInput className="size-4.5" aria-hidden />
               <MoveSelect ref={select} value={link.categoryId} categories={categories} onChange={move} />
             </label>
             <IconButton icon={Trash2} label="Delete" shortcut="Delete" onClick={deleteRow} className="hover:text-danger" />

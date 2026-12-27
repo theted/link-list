@@ -48,7 +48,7 @@ export const ToastProvider = ({ children }: { children: React.ReactNode }) => {
               exit={{ opacity: 0, scale: 0.96, transition: { duration: 0.12 } }}
               className="pointer-events-auto flex max-w-full items-center gap-3 rounded-2xl bg-ink py-2 pl-5 pr-2 text-sm text-paper shadow-[0_10px_34px_rgb(1_8_37/0.45)] ring-1 ring-paper/20"
             >
-              <span className="min-w-0 py-1 pr-3 [overflow-wrap:anywhere]">{toast.message}</span>
+              <span className="min-w-0 py-1 pr-3 wrap-anywhere">{toast.message}</span>
               {toast.action && (
                 <button
                   type="button"

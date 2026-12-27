@@ -128,7 +128,7 @@ export const Omnibar = ({ value, onChange, category, found }: Props) => {
             }}
             className="grid size-9 shrink-0 place-items-center rounded-lg text-ink-soft hover:text-ink"
           >
-            <X className="size-[1.125rem]" aria-hidden />
+            <X className="size-4.5" aria-hidden />
           </button>
         )}
         {address && !saved && (
@@ -151,7 +151,7 @@ export const Omnibar = ({ value, onChange, category, found }: Props) => {
             notice.failed && "text-danger"
           )}
         >
-          <span className="min-w-0 [overflow-wrap:anywhere]">{notice.message}</span>
+          <span className="min-w-0 wrap-anywhere">{notice.message}</span>
           {notice.move && (
             <button
               type="button"

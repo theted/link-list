@@ -16,7 +16,7 @@ export const ListSkeleton = () => (
             {widths.map((width) => (
               <li key={width} className="flex items-center gap-4">
                 <span className="size-6 animate-pulse rounded-[7px] bg-rule" />
-                <span className="h-4 animate-pulse rounded bg-rule" style={{ width: `${width}%` }} />
+                <span className="h-4 animate-pulse rounded-sm bg-rule" style={{ width: `${width}%` }} />
               </li>
             ))}
           </ul>

@@ -19,6 +19,6 @@ export const IconButton = ({ icon: Icon, label, shortcut, className, ...props }:
     className={cn(iconButtonClass, className)}
     {...props}
   >
-    <Icon className="size-[1.125rem]" aria-hidden />
+    <Icon className="size-4.5" aria-hidden />
   </button>
 );

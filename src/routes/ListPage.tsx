@@ -112,7 +112,7 @@ export const ListPage = () => {
     if (shown.length === 0) {
       return searching ? (
         <Notice title="Nothing found">
-          <p className="[overflow-wrap:anywhere]">
+          <p className="wrap-anywhere">
             No link{active ? ` in ${active.name}` : ""} has “{asked.trim()}” in its title, address,
             category or month.
           </p>
