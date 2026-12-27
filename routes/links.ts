@@ -27,6 +27,14 @@ const ownedCategoryId = async (category: unknown, userId: number) => {
   return owned ? owned.id : null;
 };
 
+// A deleted link that's put back keeps the date it was saved: any moment up
+// to now. Without one, or with something else, it's saved now.
+const parseSavedAt = (value: unknown) => {
+  const date = typeof value === "string" ? new Date(value) : null;
+  const time = date?.getTime() ?? NaN;
+  return time > 0 && time <= Date.now() ? date! : undefined;
+};
+
 router.get(
   "/",
   asyncHandler(async (_, res) => {
@@ -68,7 +76,13 @@ router.post(
     const title = given ?? (await fetchTitle(url));
     const [link] = await db
       .insert(linkScema)
-      .values({ url, title, categoryId: categoryId ?? null, userId })
+      .values({
+        url,
+        title,
+        categoryId: categoryId ?? null,
+        userId,
+        createdAt: parseSavedAt(req.body.createdAt),
+      })
       .returning();
     res.json(link);
   })

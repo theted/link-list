@@ -105,6 +105,7 @@ export const LinkRow = forwardRef<HTMLLIElement, Props>(
                 url: link.url,
                 title: link.title,
                 category: link.categoryId,
+                createdAt: link.createdAt,
               })
             ),
         },

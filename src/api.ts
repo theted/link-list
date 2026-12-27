@@ -60,33 +60,41 @@ export const useCategories = () =>
 
 const tempId = () => -Date.now() - Math.random();
 
-type NewLink = { url: string; category: number | null; title?: string | null };
+type NewLink = {
+  url: string;
+  category: number | null;
+  title?: string | null;
+  // Only when a deleted link is put back: when it was first saved
+  createdAt?: string;
+};
 
 // Shows the link straight away, then swaps in the saved one with its title
 export const useAddLink = () => {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: ({ url, category, title }: NewLink & { key: number }) =>
-      send<Link>("POST", "links", { url, category, title }),
-    onMutate: async ({ url, category, title, key }) => {
+    mutationFn: ({ url, category, title, createdAt }: NewLink & { key: number }) =>
+      send<Link>("POST", "links", { url, category, title, createdAt }),
+    onMutate: async ({ url, category, title, createdAt, key }) => {
       // Until the list has loaded there's nothing to add a row to, and
       // starting one here would pass for the whole list
       if (!queryClient.getQueryData(LINKS)) return;
       await queryClient.cancelQueries({ queryKey: LINKS });
-      queryClient.setQueryData<Link[]>(LINKS, (old = []) => [
-        {
-          id: key,
-          clientKey: key,
-          url,
-          title: title ?? null,
-          categoryId: category,
-          createdAt: new Date().toISOString(),
-          addedAt: Date.now(),
-          pending: true,
-        },
-        ...old,
-      ]);
+      queryClient.setQueryData<Link[]>(LINKS, (old = []) =>
+        [
+          {
+            id: key,
+            clientKey: key,
+            url,
+            title: title ?? null,
+            categoryId: category,
+            createdAt: createdAt ?? new Date().toISOString(),
+            addedAt: Date.now(),
+            pending: true,
+          },
+          ...old,
+        ].sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt))
+      );
     },
     onSuccess: (link, { key }) => {
       const rows = queryClient.getQueryData<Link[]>(LINKS);

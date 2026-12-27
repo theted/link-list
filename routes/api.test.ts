@@ -82,6 +82,15 @@ describe.skipIf(!url)("the API", () => {
     }
   });
 
+  it("puts a deleted link back where it was", async () => {
+    const createdAt = "2025-03-01T10:20:30.400Z";
+    expect((await save("ann", { createdAt })).data.createdAt).toBe(createdAt);
+    for (const wrong of [undefined, null, "soon", 5, "2999-01-01T00:00:00Z"]) {
+      const { data } = await save("ann", { createdAt: wrong });
+      expect(Math.abs(Date.now() - Date.parse(data.createdAt)), String(wrong)).toBeLessThan(60_000);
+    }
+  });
+
   it("answers 404 for ids that can't exist and 400 for bodies it can't read", async () => {
     expect((await call("ann", "DELETE", "links/99999999999")).status).toBe(404);
     expect((await call("ann", "PATCH", "links/1.5", { title: "x" })).status).toBe(404);
