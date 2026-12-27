@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { useLocation } from "react-router-dom";
+import { useLocation } from "react-router";
 import { useAuth } from "@/AuthProvider";
 
 const PIXEL = "https://visits.sundbergsolutions.se/v.gif?s=link-list";

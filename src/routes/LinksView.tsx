@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { Link as RouterLink, useOutletContext, useParams } from "react-router-dom";
+import { Link as RouterLink, useOutletContext, useParams } from "react-router";
 import { AnimatePresence, motion } from "motion/react";
 import { useCategories, useLinks } from "@/api";
 import { AddLink } from "@/components/AddLink";

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Outlet } from "react-router-dom";
+import { Outlet } from "react-router";
 import { motion } from "motion/react";
 import { Wordmark } from "@/components/Wordmark";
 import { SearchField } from "@/components/SearchField";

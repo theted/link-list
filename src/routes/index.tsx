@@ -1,4 +1,4 @@
-import { Navigate, RouterProvider, createBrowserRouter } from "react-router-dom";
+import { Navigate, RouterProvider, createBrowserRouter } from "react-router";
 import { ErrorPage, NotFound } from "@/routes/ErrorPage";
 import { LinksView } from "./LinksView";
 import App from "../App";
