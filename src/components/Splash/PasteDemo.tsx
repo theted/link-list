@@ -46,6 +46,9 @@ const FOUND = "4";
 type Cursor = { x: number; y: number; pressed: boolean; visible: boolean };
 type Row = Item & { resolved: boolean };
 
+// How the act ends, for those who'd rather not see it move
+const SETTLED: Row[] = [...PASTED].reverse().map((item) => ({ ...item, resolved: true }));
+
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 const collapse = {
@@ -67,10 +70,7 @@ export const PasteDemo = () => {
   const [cursor, setCursor] = useState<Cursor>({ x: 0, y: 0, pressed: false, visible: false });
 
   useEffect(() => {
-    if (reduceMotion) {
-      setToday([...PASTED].reverse().map((item) => ({ ...item, resolved: true })));
-      return;
-    }
+    if (reduceMotion) return;
 
     let cancelled = false;
 
@@ -133,7 +133,7 @@ export const PasteDemo = () => {
   const terms = query.length > 2 ? [query] : [];
   const matches = (item: Item) => terms.every((t) => item.title.toLowerCase().includes(t));
   const bands = [
-    { label: "Today", depth: "depth-0", items: today },
+    { label: "Today", depth: "depth-0", items: reduceMotion ? SETTLED : today },
     ...OLDER.map((band) => ({
       ...band,
       items: band.items.map((item): Row => ({ ...item, resolved: true })),

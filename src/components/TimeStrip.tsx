@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { Link } from "@/api";
 import type { Group } from "@/lib/time";
 import { cn, scrollBehavior } from "@/lib/utils";
@@ -37,10 +37,7 @@ const useCurrentPeriod = (keys: string[], strip: React.RefObject<HTMLElement | n
 export const TimeStrip = ({ groups }: { groups: Group<Link>[] }) => {
   const strip = useRef<HTMLElement>(null);
   const joined = groups.map((g) => g.period.key).join(" ");
-  const [keys, setKeys] = useState<string[]>([]);
-  useEffect(() => {
-    setKeys(joined ? joined.split(" ") : []);
-  }, [joined]);
+  const keys = useMemo(() => (joined ? joined.split(" ") : []), [joined]);
   const current = useCurrentPeriod(keys, strip);
 
   // On phones the strip scrolls; keep the current period in view

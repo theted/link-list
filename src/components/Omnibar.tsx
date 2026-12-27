@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useEffectEvent, useRef } from "react";
 import { Link2, Search, X } from "lucide-react";
 import type { Category } from "@/api";
 import { isTyping } from "@/helpers";
@@ -23,8 +23,11 @@ const actionClass =
 // anything else and the list below narrows to it.
 export const Omnibar = ({ value, onChange, category, found }: Props) => {
   const input = useRef<HTMLInputElement>(null);
+  // What the field holds by the time a save has been answered
   const current = useRef(value);
-  current.current = value;
+  useEffect(() => {
+    current.current = value;
+  }, [value]);
 
   const { save, moveHere, notice, clearNotice } = useSaveLinks(category, (text) => {
     // Unless something else has been typed by then
@@ -49,21 +52,20 @@ export const Omnibar = ({ value, onChange, category, found }: Props) => {
   };
 
   // Pasting works anywhere on the page, not only in the field
-  const paste = useRef(saveAll);
-  paste.current = saveAll;
-  useEffect(() => {
-    const onPaste = (event: ClipboardEvent) => {
-      const field = input.current;
-      const here = event.target === field;
-      if (!here && (isTyping(event.target) || document.querySelector("dialog[open]"))) return;
-      // Pasted into other text, it's part of that text
-      if (here && field && field.value && field.selectionEnd! - field.selectionStart! < field.value.length) return;
+  const paste = useEffectEvent((event: ClipboardEvent) => {
+    const field = input.current;
+    const here = event.target === field;
+    if (!here && (isTyping(event.target) || document.querySelector("dialog[open]"))) return;
+    // Pasted into other text, it's part of that text
+    if (here && field && field.value && field.selectionEnd! - field.selectionStart! < field.value.length) return;
 
-      const addresses = addressesIn(event.clipboardData?.getData("text") ?? "");
-      if (addresses.length === 0) return;
-      event.preventDefault();
-      paste.current(addresses);
-    };
+    const addresses = addressesIn(event.clipboardData?.getData("text") ?? "");
+    if (addresses.length === 0) return;
+    event.preventDefault();
+    saveAll(addresses);
+  });
+  useEffect(() => {
+    const onPaste = (event: ClipboardEvent) => paste(event);
     document.addEventListener("paste", onPaste);
     return () => document.removeEventListener("paste", onPaste);
   }, []);
