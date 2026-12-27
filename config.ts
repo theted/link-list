@@ -11,4 +11,5 @@ const required = (name: string) => {
 };
 
 export const authSecret = required("AUTH_SECRET");
-export const googleClientId = required("GOOGLE_CLIENT_ID");
+// The same id the frontend is built with; locally one .env serves both
+export const googleClientId = process.env.GOOGLE_CLIENT_ID || required("VITE_AUTH_ID");
