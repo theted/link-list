@@ -1,6 +1,7 @@
-import { Navigate, RouterProvider, createBrowserRouter } from "react-router-dom";
+import { Navigate, RouterProvider, createBrowserRouter } from "react-router";
 import { ErrorPage, NotFound } from "@/routes/ErrorPage";
-import { LinksView } from "./LinksView";
+import { ListPage } from "./ListPage";
+import { SavePage } from "./SavePage";
 import App from "../App";
 
 const router = createBrowserRouter([
@@ -9,8 +10,9 @@ const router = createBrowserRouter([
     Component: App,
     errorElement: <ErrorPage />,
     children: [
-      { index: true, Component: LinksView },
-      { path: "categories/:id", Component: LinksView },
+      { index: true, Component: ListPage },
+      { path: "categories/:id", Component: ListPage },
+      { path: "save", Component: SavePage },
       // The splash page is the sign-in page now
       { path: "login", element: <Navigate to="/" replace /> },
     ],

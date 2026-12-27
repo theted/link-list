@@ -9,6 +9,13 @@ describe("normalizeUrl", () => {
     );
   });
 
+  it("doesn't take a port for a scheme", () => {
+    expect(normalizeUrl("example.com:8080/x")).toBe("https://example.com:8080/x");
+    expect(normalizeUrl("localhost:3000")).toBe("http://localhost:3000/");
+    expect(normalizeUrl("tel:5551234")).toBeNull();
+    expect(normalizeUrl("javascript:1")).toBeNull();
+  });
+
   it("rejects what isn't a web address", () => {
     expect(normalizeUrl("hello")).toBeNull();
     expect(normalizeUrl("javascript:alert(1)")).toBeNull();

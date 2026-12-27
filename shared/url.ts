@@ -38,14 +38,16 @@ const isTracking = (host: string, param: string) =>
   TRACKING.has(param) ||
   SHARE_PARAMS.some(([site, params]) => site.test(host) && params.includes(param));
 
-// Adds https:// when the scheme is missing and drops tracking parameters;
-// null for anything that isn't a usable http(s) URL
+// Adds https:// (http:// for localhost) when the scheme is missing and drops
+// tracking parameters; null for anything that isn't a usable http(s) URL
 export const normalizeUrl = (input: unknown) => {
   if (typeof input !== "string") return null;
   const trimmed = input.trim();
-  const withScheme = /^[a-z][a-z\d+.-]*:/i.test(trimmed)
-    ? trimmed
-    : `https://${trimmed}`;
+  // "example.com:8080" and "localhost:3000" have a port there, not a scheme
+  const withScheme =
+    /^[a-z][a-z\d+.-]*:/i.test(trimmed) && !/^[^:/?#]+:\d+([/?#]|$)/.test(trimmed)
+      ? trimmed
+      : `${/^localhost\b/i.test(trimmed) ? "http" : "https"}://${trimmed}`;
 
   let url: URL;
   try {

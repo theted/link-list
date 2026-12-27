@@ -1,15 +1,39 @@
 # Link-list
 
-**Simple link-saving tool**
+**Paste a link, and find it again months later**
 
-![A signed-in link-list: categories on the left, and the saved links with their titles, sites and dates](docs/screenshot.png)
+![A signed-in link-list: one field to paste or search, the categories, and the saved links in bands of water that get deeper as they get older](docs/screenshot.png)
 
-Powered by: drizzle, express, vite, react, react-query, react-hook-form, tailwind, shadcn, etc, etc.
+New links float at the top and sink as they get older. The deeper the blue, the longer ago a link was
+saved, also in search results.
 
-### Requirements
+- **Save:** paste an address anywhere on the page, or several at once. It's saved under the page's
+  own title, in the category you're viewing. A link you already have is pointed out instead, and a
+  name that only looks like an address (`node.js`) is searched for, with a button to save it.
+- **Find:** type in the same field. Every word has to match somewhere in the title, address or
+  category, in any order, and accents don't matter. Months and years work too (`postgres october`).
+  The strip under the categories shows how your links are spread over time, and jumps there.
+- **Save from any page:** the menu at the top right has a bookmarklet to drag to your bookmarks bar.
+  On Android, install the app from Chrome's menu and link-list appears when you share a page.
+- **Take it with you:** the same menu downloads everything as a bookmarks file any browser can import.
+- **Keyboard:** `/` for the field, arrows or `j` and `k` for the list, `e` to rename, `m` to move, `c` to
+  copy, `Delete` to delete. `?` lists them all.
 
-- postgres
-- bun
+Built with React, Vite and Tailwind in front, and Express, Drizzle and Postgres on Bun behind.
+
+### Run it locally
+
+You need [Bun](https://bun.sh), Node and a Postgres database. Copy `.env.example` to `.env` and fill it
+in, then:
+
+```bash
+npm install
+bun run start    # the API on http://localhost:8080; migrates the database first
+npm run dev      # the app on http://localhost:5173
+```
+
+`npm test` runs the unit tests. With `TEST_DATABASE_URL` set to a throwaway database it also runs the
+API against it (`routes/api.test.ts` has the commands).
 
 ### Deploy
 
@@ -34,6 +58,9 @@ The request carries the site id, the view's number since the page loaded (a brow
 image URL only once per page), and, on the first view, the page that linked you here, of which the
 counter keeps only the host. It never carries your links or categories, or which page of the app
 you are on.
+
+`/save`, where the bookmarklet and Android's share sheet lead, isn't counted: the page that opened it
+is the page being saved.
 
 The counter sets no cookies and stores no IP addresses. To count unique visitors it keeps a one-way
 code made from the visitor's IP address and browser for a year. It only counts loads from

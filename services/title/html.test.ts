@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { apiUrlFor, isPrivateAddress, isUseful, titleFromHtml, titleFromSlug } from "./title";
+import { isPrivateAddress } from "./address";
+import { apiUrlFor } from "./apis";
+import { isUseful, titleFromHtml, titleFromSlug } from "./html";
 
 const page = (head: string, body = "") =>
   `<!DOCTYPE html><html><head>${head}</head><body>${body}</body></html>`;

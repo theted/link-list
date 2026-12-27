@@ -3,7 +3,7 @@ import { cn } from "@/lib/utils";
 
 // A number that rolls to its new value: up when it grows, down when it shrinks
 export const Count = ({ value, className }: { value: number; className?: string }) => (
-  <span className={cn("relative inline-grid overflow-hidden text-xs tabular-nums text-ink-soft", className)}>
+  <span className={cn("relative inline-grid overflow-hidden text-xs font-semibold tabular-nums", className)}>
     <AnimatePresence mode="popLayout" initial={false} custom={value}>
       <motion.span
         key={value}

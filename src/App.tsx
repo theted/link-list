@@ -1,5 +1,5 @@
+import { Outlet } from "react-router";
 import { useAuth } from "./AuthProvider";
-import { AppShell } from "./components/AppShell";
 import { Splash } from "./components/Splash/Splash";
 import { useVisitCounter } from "./hooks/useVisitCounter";
 
@@ -7,7 +7,7 @@ import { useVisitCounter } from "./hooks/useVisitCounter";
 const App = () => {
   const { signedIn } = useAuth();
   useVisitCounter();
-  return signedIn ? <AppShell /> : <Splash />;
+  return signedIn ? <Outlet /> : <Splash />;
 };
 
 export default App;

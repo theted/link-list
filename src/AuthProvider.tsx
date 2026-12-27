@@ -1,4 +1,4 @@
-import React, { useCallback, useContext, useEffect, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { getToken, validateToken } from "@/helpers";
 
@@ -30,7 +30,7 @@ const readSession = (): Profile | null => {
 };
 
 // eslint-disable-next-line react-refresh/only-export-components
-export const AuthContext = React.createContext<IAuth>({
+export const AuthContext = createContext<IAuth>({
   signedIn: false,
   profile: null,
   signIn: () => {},
@@ -64,11 +64,11 @@ export const AuthProvider = ({ children }: Props) => {
   }, [signOut]);
 
   return (
-    <AuthContext.Provider
+    <AuthContext
       value={{ signedIn: profile !== null, profile, signIn, signOut }}
     >
       {children}
-    </AuthContext.Provider>
+    </AuthContext>
   );
 };
 

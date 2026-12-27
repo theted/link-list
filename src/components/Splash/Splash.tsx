@@ -53,7 +53,7 @@ export const Splash = () => {
         <Wordmark />
       </motion.header>
 
-      <main className="mx-auto grid w-full max-w-6xl flex-1 grid-cols-1 items-center gap-14 px-6 py-14 sm:px-10 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)] lg:py-10">
+      <main className="mx-auto grid w-full max-w-6xl flex-1 grid-cols-1 items-center gap-14 px-6 py-14 sm:px-10 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] lg:py-10">
         <motion.section variants={stagger} initial="hidden" animate="show">
           <h1 className="display text-[clamp(3.1rem,7.2vw,5.6rem)] leading-[1.02]">
             {LINES.map((line, i) => (
@@ -72,9 +72,10 @@ export const Splash = () => {
             ))}
           </h1>
 
-          <motion.p variants={rise} className="mt-9 max-w-[36ch] text-base text-ink-soft">
-            Paste a web address and link-list saves it under the page's own
-            title, in a category of your choosing. Your list is yours alone.
+          <motion.p variants={rise} className="mt-9 max-w-[40ch] text-base text-ink-soft">
+            Paste a web address and it's saved under the page's own title. New
+            links float, old ones sink, and one word you remember brings any of
+            them back up.
           </motion.p>
 
           <motion.div variants={rise} className="mt-10">

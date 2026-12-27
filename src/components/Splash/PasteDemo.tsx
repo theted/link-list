@@ -1,13 +1,13 @@
 import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { Link2 } from "lucide-react";
-import { Count } from "@/components/Count";
+import { Link2, Search } from "lucide-react";
 import { Favicon } from "@/components/Favicon";
+import { Marked } from "@/components/Marked";
 import { cn } from "@/lib/utils";
 
 type Item = { url: string; title: string; domain: string };
 
-const ITEMS: Item[] = [
+const PASTED: Item[] = [
   {
     url: "react.dev/learn",
     title: "Quick Start – React",
@@ -15,85 +15,107 @@ const ITEMS: Item[] = [
   },
   {
     url: "developer.mozilla.org/en-US/docs/Web/CSS/text-decoration-thickness",
-    title: "text-decoration-thickness CSS property - CSS | MDN",
+    title: "text-decoration-thickness – CSS",
     domain: "developer.mozilla.org",
-  },
-  {
-    url: "joshwcomeau.com/animation/a-friendly-introduction-to-spring-physics",
-    title: "A Friendly Introduction to Spring Physics",
-    domain: "joshwcomeau.com",
   },
 ];
 
-const TABS = ["All links", "Reading", "Tools"];
-// Links already "saved" in each tab before the demo adds to Reading
-const BASE_COUNTS = [12, 4, 8];
+// What was already there, further down
+const OLDER: { label: string; depth: string; items: Item[] }[] = [
+  {
+    label: "November",
+    depth: "depth-3",
+    items: [
+      { url: "2", title: "Laws of UX", domain: "lawsofux.com" },
+      { url: "3", title: "Choose Boring Technology", domain: "mcfunley.com" },
+    ],
+  },
+  {
+    label: "March",
+    depth: "depth-6",
+    items: [
+      { url: "4", title: "A Friendly Introduction to Spring Physics", domain: "joshwcomeau.com" },
+      { url: "5", title: "Every Layout", domain: "every-layout.dev" },
+    ],
+  },
+];
 
-type Row = Item & { resolved: boolean };
+const SEARCH = "friendly";
+const FOUND = "4";
+
 type Cursor = { x: number; y: number; pressed: boolean; visible: boolean };
+type Row = Item & { resolved: boolean };
+
+// How the act ends, for those who'd rather not see it move
+const SETTLED: Row[] = [...PASTED].reverse().map((item) => ({ ...item, resolved: true }));
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-const spring = { type: "spring", stiffness: 520, damping: 34 } as const;
+const collapse = {
+  initial: { opacity: 0, height: 0 },
+  animate: { opacity: 1, height: "auto" },
+  exit: { opacity: 0, height: 0 },
+  transition: { type: "spring", stiffness: 420, damping: 40 },
+} as const;
 
-// The app's one trick, acted out once: a URL is pasted, becomes a title in
-// its category, and is opened, turning visited
+// The app's two jobs, acted out once: links are pasted and get their titles
+// at the surface, then one word brings an old link back from the deep
 export const PasteDemo = () => {
   const reduceMotion = useReducedMotion();
   const panel = useRef<HTMLDivElement>(null);
-  const list = useRef<HTMLUListElement>(null);
   const [typed, setTyped] = useState("");
-  const [rows, setRows] = useState<Row[]>([]);
-  const [visited, setVisited] = useState<string | null>(null);
+  const [query, setQuery] = useState("");
+  const [today, setToday] = useState<Row[]>([]);
+  const [visited, setVisited] = useState(false);
   const [cursor, setCursor] = useState<Cursor>({ x: 0, y: 0, pressed: false, visible: false });
 
   useEffect(() => {
-    if (reduceMotion) {
-      setRows([...ITEMS].reverse().map((item) => ({ ...item, resolved: true })));
-      return;
-    }
+    if (reduceMotion) return;
 
     let cancelled = false;
 
     const run = async () => {
       // Park the cursor, still invisible, where it will later appear from
       const parked = panel.current?.getBoundingClientRect();
-      if (parked) {
-        setCursor((c) => ({ ...c, x: parked.width - 48, y: parked.height - 32 }));
-      }
+      if (parked) setCursor((c) => ({ ...c, x: parked.width - 48, y: parked.height - 32 }));
+
       await wait(1300);
-      for (const item of ITEMS) {
-        // A paste lands in a few quick bursts rather than one key at a time
-        for (let i = 1; i <= item.url.length; i += 3) {
-          if (cancelled) return;
-          setTyped(item.url.slice(0, i));
-          await wait(16);
-        }
+      for (const item of PASTED) {
+        if (cancelled) return;
+        // A paste lands all at once
         setTyped(item.url);
-        await wait(380);
+        await wait(420);
         if (cancelled) return;
         setTyped("");
-        setRows((r) => [{ ...item, resolved: false }, ...r]);
-        await wait(650);
+        setToday((rows) => [{ ...item, resolved: false }, ...rows]);
+        await wait(750);
         if (cancelled) return;
-        setRows((r) =>
-          r.map((row) => (row.url === item.url ? { ...row, resolved: true } : row))
+        setToday((rows) =>
+          rows.map((row) => (row.url === item.url ? { ...row, resolved: true } : row))
         );
-        await wait(650);
+        await wait(700);
       }
 
-      // Then someone opens the newest one, and it turns visited
+      await wait(600);
+      for (let i = 1; i <= SEARCH.length; i++) {
+        if (cancelled) return;
+        setQuery(SEARCH.slice(0, i));
+        await wait(110);
+      }
+
+      // Then someone opens what was found, and it turns visited
+      await wait(900);
       const box = panel.current?.getBoundingClientRect();
-      const title = list.current?.querySelector("p")?.getBoundingClientRect();
+      const title = panel.current?.querySelector(`[data-item="${FOUND}"]`)?.getBoundingClientRect();
       if (cancelled || !box || !title) return;
 
       setCursor((c) => ({ ...c, visible: true }));
       await wait(250);
-      setCursor((c) => ({ ...c, x: title.left - box.left + 64, y: title.top - box.top + 8 }));
+      setCursor((c) => ({ ...c, x: title.left - box.left + 90, y: title.top - box.top + 12 }));
       await wait(750);
       if (cancelled) return;
       setCursor((c) => ({ ...c, pressed: true }));
-      setVisited(ITEMS[ITEMS.length - 1].url);
+      setVisited(true);
       await wait(160);
       setCursor((c) => ({ ...c, pressed: false }));
       await wait(900);
@@ -107,88 +129,75 @@ export const PasteDemo = () => {
     };
   }, [reduceMotion]);
 
-  const counts = BASE_COUNTS.map((count, i) => (i === 2 ? count : count + rows.length));
+  // From the third letter on there's something to go by
+  const terms = query.length > 2 ? [query] : [];
+  const matches = (item: Item) => terms.every((t) => item.title.toLowerCase().includes(t));
+  const bands = [
+    { label: "Today", depth: "depth-0", items: reduceMotion ? SETTLED : today },
+    ...OLDER.map((band) => ({
+      ...band,
+      items: band.items.map((item): Row => ({ ...item, resolved: true })),
+    })),
+  ].map((band) => ({ ...band, items: band.items.filter(matches) }));
+
+  const Icon = typed ? Link2 : Search;
 
   return (
     <div
       ref={panel}
       aria-hidden
-      className="relative w-full max-w-xl select-none rounded-[28px] border border-white/10 bg-surface/60 p-3 shadow-[inset_0_1px_0_rgb(255_255_255/0.08),0_50px_100px_-30px_rgb(1_3_18/0.9)] backdrop-blur-2xl sm:p-4"
+      className="relative flex h-[27.5rem] w-full max-w-xl select-none flex-col overflow-hidden rounded-[28px] shadow-[0_50px_100px_-30px_rgb(1_3_18/0.9)]"
     >
-      <ul className="mb-3 flex gap-1 px-1">
-        {TABS.map((tab, i) => (
-          <li
-            key={tab}
-            className={cn(
-              "flex items-center gap-2.5 rounded-lg px-2.5 py-1 text-sm",
-              i === 1 ? "font-semibold text-ink" : "text-ink-soft"
-            )}
-          >
-            <span className={i === 1 ? "underline decoration-link decoration-[3px] underline-offset-[7px]" : ""}>
-              {tab}
-            </span>
-            <Count value={counts[i]} />
-          </li>
-        ))}
-      </ul>
-
-      <div className="flex h-14 items-center gap-3 rounded-2xl bg-paper/55 px-4">
-        <Link2 className="size-5 shrink-0 text-ink-soft" />
-        <span className="min-w-0 flex-1 truncate">
-          {typed ? (
-            <span>{typed}</span>
-          ) : (
-            <span className="text-ink-soft">Paste a link to save in Reading</span>
-          )}
+      <div className="flex h-[4.5rem] shrink-0 items-center gap-3 bg-surface px-6">
+        <Icon className="size-5 shrink-0 text-link" />
+        <span className="min-w-0 flex-1 truncate text-base">
+          {typed || query || <span className="text-ink-soft">Paste a link, or search</span>}
           <span className="ml-px inline-block h-5 w-[2px] translate-y-1 animate-pulse bg-link" />
         </span>
       </div>
 
-      <ul ref={list} className="mt-2 min-h-[13.5rem]">
-        <AnimatePresence initial={false}>
-          {rows.map((row) => (
-            <motion.li
-              key={row.url}
-              layout
-              initial={{ opacity: 0, y: -10 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={spring}
-              className={cn(
-                "flex items-start gap-3 rounded-xl px-3 py-3 transition-colors duration-300",
-                visited === row.url && "bg-paper/55"
-              )}
+      <AnimatePresence initial={false}>
+        {bands
+          .filter((band) => band.items.length > 0 || (band.label === "Today" && terms.length === 0))
+          .map((band) => (
+            <motion.div
+              key={band.label}
+              {...collapse}
+              className={cn(band.depth, "shrink-0 overflow-hidden bg-paper text-ink last:grow")}
             >
-              <Favicon domain={row.domain} className="mt-0.5" />
-              <div className="min-w-0 flex-1">
-                <AnimatePresence mode="popLayout" initial={false}>
-                  <motion.p
-                    key={row.resolved ? "title" : "url"}
-                    initial={{ opacity: 0, filter: "blur(4px)" }}
-                    animate={{ opacity: 1, filter: "blur(0px)" }}
-                    exit={{ opacity: 0, filter: "blur(4px)" }}
-                    transition={{ duration: 0.25 }}
-                    className={cn(
-                      "truncate text-base transition-colors duration-500",
-                      !row.resolved
-                        ? "text-ink-soft"
-                        : visited === row.url
-                          ? "font-semibold text-visited"
-                          : "font-semibold text-link"
-                    )}
-                  >
-                    {row.resolved ? row.title : row.url}
-                  </motion.p>
-                </AnimatePresence>
-                <p className="truncate text-xs text-ink-soft">{row.domain}</p>
+              <div className="grid min-h-[7rem] grid-cols-[6.5rem_minmax(0,1fr)] px-6 py-4">
+                <p className="condensed text-lg font-extrabold leading-7 tracking-[-0.02em]">{band.label}</p>
+                <ul>
+                  <AnimatePresence initial={false}>
+                    {band.items.map((row) => (
+                      <motion.li key={row.url} {...collapse} className="overflow-hidden">
+                        <span data-item={row.url} className="flex h-9 items-center gap-3">
+                          <Favicon domain={row.domain} />
+                          <span
+                            className={cn(
+                              "truncate transition-colors duration-500",
+                              !row.resolved
+                                ? "text-ink-soft"
+                                : visited && row.url === FOUND
+                                  ? "font-semibold text-visited"
+                                  : "font-semibold text-link"
+                            )}
+                          >
+                            <Marked text={row.resolved ? row.title : row.url} terms={terms} />
+                          </span>
+                        </span>
+                      </motion.li>
+                    ))}
+                  </AnimatePresence>
+                </ul>
               </div>
-            </motion.li>
+            </motion.div>
           ))}
-        </AnimatePresence>
-      </ul>
+      </AnimatePresence>
 
       <motion.svg
         viewBox="0 0 24 24"
-        className="pointer-events-none absolute left-0 top-0 size-6 drop-shadow-[0_2px_4px_rgb(var(--ink)/0.3)]"
+        className="pointer-events-none absolute left-0 top-0 size-6 drop-shadow-[0_2px_4px_rgb(1_3_18/0.5)]"
         initial={false}
         animate={{
           x: cursor.x,
@@ -205,7 +214,7 @@ export const PasteDemo = () => {
       >
         <path
           d="M5 3l14 8.2-6.1 1.4-3.4 5.6L5 3z"
-          className="fill-ink stroke-surface"
+          className="fill-white stroke-[#010312]"
           strokeWidth={1.5}
           strokeLinejoin="round"
         />
