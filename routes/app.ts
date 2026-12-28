@@ -7,9 +7,11 @@ import { db } from "../db";
 import { securityHeaders } from "../middleware/headers";
 import { validateToken } from "../middleware/jwt";
 import { byAddress, byUser, rateLimit } from "../middleware/limit";
+import type { FetchHooks } from "../services/title/request";
 import authRouter from "./auth";
 import categoriesRouter from "./categories";
 import linksRouter from "./links";
+import { picturesRouter } from "./pictures";
 
 const MINUTE = 60_000;
 
@@ -26,8 +28,8 @@ const slowDownChanges = () => {
 };
 
 // The whole server except for listening, so tests can run it on any port.
-// `dist` is the built frontend.
-export const createApp = (dist: string) => {
+// `dist` is the built frontend; `hooks` are only for tests.
+export const createApp = (dist: string, hooks?: FetchHooks) => {
   const app = express();
   const index = path.join(dist, "index.html");
   const html = fs.existsSync(index) ? fs.readFileSync(index, "utf8") : "";
@@ -57,6 +59,9 @@ export const createApp = (dist: string) => {
       res.status(503).json({ ok: false });
     }
   });
+
+  // Above the request log too: a page of the list asks for dozens
+  app.use("/api/pictures", picturesRouter(hooks));
 
   app.use((req, _res, next) => {
     // The path only: a query can hold a link someone is saving

@@ -48,11 +48,17 @@ const NameInput = ({ name = "", label, onDone }: NameInputProps) => {
   );
 };
 
-type Props = { categories: Category[]; links: Link[]; active: Category | null };
+type Props = {
+  categories: Category[];
+  links: Link[];
+  active: Category | null;
+  // Stands at the end of the line
+  children?: React.ReactNode;
+};
 
 // The categories, set like the headline they stand in for. The one being
 // viewed is underlined, and can be renamed or deleted.
-export const CategoryTabs = ({ categories, links, active }: Props) => {
+export const CategoryTabs = ({ categories, links, active, children }: Props) => {
   const navigate = useNavigate();
   const toast = useToast();
   const addCategory = useAddCategory();
@@ -111,8 +117,8 @@ export const CategoryTabs = ({ categories, links, active }: Props) => {
   ];
 
   return (
-    <nav aria-label="Categories" className="page pb-4 pt-1 sm:pb-5">
-      <ul className="-mx-4 flex items-center gap-x-6 overflow-x-auto px-4 pb-2 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:gap-x-8 sm:overflow-visible sm:px-0">
+    <nav aria-label="Categories" className="page flex items-start gap-x-2 pb-4 pt-1 sm:gap-x-6 sm:pb-5">
+      <ul className="-ml-4 flex min-w-0 flex-1 items-center gap-x-6 overflow-x-auto px-4 pb-2 [scrollbar-width:none] sm:ml-0 sm:flex-wrap sm:gap-x-8 sm:overflow-visible sm:px-0">
         {tabs.map((tab) => (
           <li key={tab.key} className="flex max-w-full shrink-0 items-center">
             {tab.on && active && renaming ? (
@@ -167,6 +173,7 @@ export const CategoryTabs = ({ categories, links, active }: Props) => {
           )}
         </li>
       </ul>
+      {children}
 
       {confirming && active && (
         <Dialog title={`Delete ${active.name}?`} onClose={() => setConfirming(false)}>

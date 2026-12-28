@@ -53,6 +53,7 @@ export const TimeStrip = ({ groups }: { groups: Group<Link>[] }) => {
   return (
     <nav
       ref={strip}
+      id="timeline"
       aria-label="Jump to a time"
       className="sticky top-[var(--bar)] z-20 flex overflow-x-auto [scrollbar-width:none]"
     >

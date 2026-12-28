@@ -9,6 +9,8 @@ export type Link = {
   title: string | null;
   createdAt: string;
   categoryId: number | null;
+  // Opens the link's icon and preview picture; there once it's saved
+  pictureKey?: string;
   // Stable React key across the optimistic row and the saved one
   clientKey?: number;
   // When this browser added it, or pointed it out again, so the row glows
@@ -45,6 +47,11 @@ const send = <T>(method: string, url: string, data?: unknown) =>
     method,
     body: data === undefined ? undefined : JSON.stringify(data),
   });
+
+// For an <img>, which can't send the session token. It's the link's id that's
+// asked for, not its address, which would end up in the server's logs.
+export const pictureUrl = ({ id, pictureKey }: Link, kind: "icon" | "cover") =>
+  pictureKey && `${API_URL}/pictures/${id}/${kind}?key=${pictureKey}`;
 
 const LINKS = ["links"];
 const CATEGORIES = ["categories"];

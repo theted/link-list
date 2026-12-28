@@ -12,6 +12,11 @@ describe("contentSecurityPolicy", () => {
     expect(scripts).not.toContain("unsafe-inline");
   });
 
+  it("asks nobody else for the sites' icons", () => {
+    const images = /img-src ([^;]+)/.exec(contentSecurityPolicy(""))![1];
+    expect(images).not.toMatch(/www\.google|gstatic/);
+  });
+
   it("can't be framed", () => {
     expect(contentSecurityPolicy("")).toContain("frame-ancestors 'none'");
   });

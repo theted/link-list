@@ -8,8 +8,9 @@ export const inlineScriptHashes = (html: string) =>
     ([, code]) => `'sha256-${createHash("sha256").update(code).digest("base64")}'`
   );
 
-// What the page may load: itself, Google's sign-in button and site icons,
-// profile pictures, and the visit counter's image
+// What the page may load: itself (the server fetches the sites' icons and
+// pictures), Google's sign-in button, profile pictures, and the visit
+// counter's image
 export const contentSecurityPolicy = (html: string) =>
   Object.entries({
     "default-src": ["'self'"],
@@ -19,8 +20,6 @@ export const contentSecurityPolicy = (html: string) =>
     "img-src": [
       "'self'",
       "data:",
-      "https://www.google.com/s2/favicons",
-      "https://*.gstatic.com",
       "https://*.googleusercontent.com",
       "https://visits.sundbergsolutions.se",
     ],

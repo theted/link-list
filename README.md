@@ -13,11 +13,15 @@ saved, also in search results.
 - **Find:** type in the same field. Every word has to match somewhere in the title, address or
   category, in any order, and accents don't matter. Months and years work too (`postgres october`).
   The strip under the categories shows how your links are spread over time, and jumps there.
+- **Look:** the Pictures button beside the categories, or `v`, shows the picture each page is shared
+  with instead of the list. It's off until you ask for it, and remembered on each device.
 - **Save from any page:** the menu at the top right has a bookmarklet to drag to your bookmarks bar.
   On Android, install the app from Chrome's menu and link-list appears when you share a page.
 - **Take it with you:** the same menu downloads everything as a bookmarks file any browser can import.
 - **Keyboard:** `/` for the field, arrows or `j` and `k` for the list, `e` to rename, `m` to move, `c` to
   copy, `Delete` to delete. `?` lists them all.
+
+![The same list as pictures: a page without one shows its site's name, and the water stands higher over it the older the link is](docs/pictures.png)
 
 Built with React, Vite and Tailwind in front, and Express, Drizzle and Postgres on Bun behind.
 
@@ -33,7 +37,8 @@ npm run dev      # the app on http://localhost:5173
 ```
 
 `npm test` runs the unit tests. With `TEST_DATABASE_URL` set to a throwaway database it also runs the
-API against it (`routes/api.test.ts` has the commands).
+API against it (`routes/api.test.ts` has the commands). Shrinking pictures needs Bun's codecs, so
+those tests only run with `bunx --bun vitest run services/pictures`.
 
 ### Deploy
 
@@ -49,6 +54,14 @@ repo.
 - **Google sign-in:** the OAuth client "link-list web" in Google Cloud project `link-list-419120`.
   Its JavaScript origins are the production URL, `http://localhost:5173` and `http://localhost`.
   The consent screen is in Testing, so only the test users listed under Audience can sign in.
+
+### Icons and pictures
+
+The server fetches a site's icon and a page's preview picture the first time the app shows them, with
+the same rules as for titles: public addresses only, and limits on size and time
+(`services/pictures`). No icon service hears which sites you save. They're shrunk and kept in the
+`pictures` table, which is only a cache: empty it and they're fetched again. A link's pictures go when the link
+does. Preview pictures are only fetched for those who turn them on.
 
 ### Visit counter
 

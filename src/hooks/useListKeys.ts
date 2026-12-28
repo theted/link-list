@@ -1,5 +1,6 @@
 import { useEffect } from "react";
 import { isTyping } from "@/helpers";
+import type { View } from "./useView";
 
 export const ROW = "[data-row]";
 export const FIELD = "#omnibar";
@@ -32,31 +33,53 @@ export const focusNextTo = (row: HTMLElement) => {
   else focusField();
 };
 
+// The nearest link in the next row of covers, or in the one before; the first
+// or last of all when there's no such row
+const acrossRows = (row: HTMLElement, step: number) => {
+  const all = rows();
+  const from = row.getBoundingClientRect();
+  const beyond = (step > 0 ? all : [...all].reverse())
+    .map((element) => ({ element, box: element.getBoundingClientRect() }))
+    .filter(({ box }) => (box.top - from.top) * step > 1);
+  if (beyond.length === 0) return step > 0 ? all.at(-1) : undefined;
+  const { top } = beyond[0].box;
+  return beyond
+    .filter(({ box }) => Math.abs(box.top - top) <= 1)
+    .sort((a, b) => Math.abs(a.box.left - from.left) - Math.abs(b.box.left - from.left))[0].element;
+};
+
+const STEPS: Record<string, number> = { j: 1, k: -1, ArrowDown: 1, ArrowUp: -1, ArrowRight: 1, ArrowLeft: -1 };
+
 // Moves through the list from wherever the keyboard is: arrows or j and k
 // between links, "/" to the field. Enter needs nothing: links are links.
-export const useListKeys = (onHelp: () => void) => {
+// Covers stand side by side, so there the arrows go in four directions.
+export const useListKeys = ({ view, onView, onHelp }: { view: View; onView: () => void; onHelp: () => void }) => {
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (event.ctrlKey || event.metaKey || event.altKey || event.defaultPrevented) return;
       if (isTyping(event.target) || document.querySelector("dialog[open]")) return;
 
-      if (event.key === "/") {
+      const run = { "/": focusField, "?": onHelp, v: onView }[event.key];
+      if (run) {
         event.preventDefault();
-        focusField();
-        return;
-      }
-      if (event.key === "?") {
-        event.preventDefault();
-        onHelp();
+        if (!event.repeat) run();
         return;
       }
 
       const row = document.activeElement?.closest<HTMLElement>(ROW) ?? null;
-      const step = { j: 1, k: -1, ArrowDown: 1, ArrowUp: -1 }[event.key];
+      const step = STEPS[event.key];
+      const sideways = event.key === "ArrowLeft" || event.key === "ArrowRight";
       // Arrows scroll the page as usual until a link has the focus
       if (!step || (!row && event.key.startsWith("Arrow"))) return;
+      if (sideways && view === "list") return;
 
       event.preventDefault();
+      if (row && view === "covers" && !sideways && event.key.startsWith("Arrow")) {
+        const next = acrossRows(row, step);
+        if (next) focusRow(next);
+        else focusField();
+        return;
+      }
       const all = rows();
       const next = row ? all.indexOf(row) + step : 0;
       if (next < 0) focusField();
@@ -64,5 +87,5 @@ export const useListKeys = (onHelp: () => void) => {
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
-  }, [onHelp]);
+  }, [view, onView, onHelp]);
 };

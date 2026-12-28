@@ -11,12 +11,15 @@ import { SaveAnywhereDialog } from "@/components/SaveAnywhereDialog";
 import { ShortcutsDialog } from "@/components/ShortcutsDialog";
 import { TimeStrip } from "@/components/TimeStrip";
 import { UserMenu } from "@/components/UserMenu";
+import { ViewSwitch } from "@/components/ViewSwitch";
 import { Wordmark } from "@/components/Wordmark";
 import { plural } from "@/helpers";
 import { useListKeys } from "@/hooks/useListKeys";
 import { useNow } from "@/hooks/useNow";
 import { useTrash } from "@/hooks/useTrash";
+import { useView } from "@/hooks/useView";
 import { addressesIn, isClearlyAddress, wordsIn } from "@/lib/address";
+import { iconsBySite } from "@/lib/icons";
 import { indexLinks, search, termsOf } from "@/lib/search";
 import { groupByPeriod, savedOn } from "@/lib/time";
 
@@ -34,10 +37,11 @@ export const ListPage = () => {
   const now = useNow();
   const trash = useTrash();
 
+  const { view, toggle: changeView } = useView();
   const showShortcuts = useCallback(() => setDialog("shortcuts"), []);
   const showAnywhere = useCallback(() => setDialog("anywhere"), []);
   const closeDialog = useCallback(() => setDialog(null), []);
-  useListKeys(showShortcuts);
+  useListKeys({ view, onView: changeView, onHelp: showShortcuts });
 
   const categoryId = id === undefined ? null : Number(id);
   const active = categories.find((c) => c.id === categoryId) ?? null;
@@ -51,6 +55,7 @@ export const ListPage = () => {
     () => (categoryId === null ? everywhere : everywhere.filter((l) => l.categoryId === categoryId)),
     [everywhere, categoryId]
   );
+  const icons = useMemo(() => iconsBySite(links), [links]);
   const groups = useMemo(() => groupByPeriod(shown, now), [shown, now]);
   const elsewhere = everywhere.length - shown.length;
   const searching = terms.length > 0;
@@ -85,7 +90,7 @@ export const ListPage = () => {
   );
 
   const list = () => {
-    if (loading) return <ListSkeleton />;
+    if (loading) return <ListSkeleton view={view} />;
     if (failed) {
       return (
         <Notice title="Your links didn't load">
@@ -153,6 +158,8 @@ export const ListPage = () => {
           <Band
             key={group.period.key}
             group={group}
+            view={view}
+            icons={icons}
             categories={categories}
             showCategory={categoryId === null}
             terms={terms}
@@ -193,7 +200,9 @@ export const ListPage = () => {
         </div>
       </header>
       <h1 className="sr-only">{active?.name ?? "All links"}</h1>
-      <CategoryTabs categories={categories} links={links} active={active} />
+      <CategoryTabs categories={categories} links={links} active={active}>
+        {links.length > 0 && <ViewSwitch view={view} onChange={changeView} />}
+      </CategoryTabs>
       <main className="flex flex-1 flex-col">{list()}</main>
 
       {dialog === "shortcuts" && <ShortcutsDialog onClose={closeDialog} />}

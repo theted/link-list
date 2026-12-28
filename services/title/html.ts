@@ -48,7 +48,7 @@ export const isUseful = (
 // Attribute values are optional
 const ATTRIBUTE = /([\w:-]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+)))?/g;
 
-const attributes = (tag: string) => {
+export const attributes = (tag: string) => {
   const attrs = new Map<string, string>();
   for (const m of tag.matchAll(ATTRIBUTE)) {
     const value = m[2] ?? m[3] ?? m[4];
